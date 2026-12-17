@@ -43,8 +43,9 @@ These scripts install PyInstaller into `.venv` and build:
 | Linux | `dist/retro-launcher/retro-launcher` |
 | Windows | `dist\retro-launcher\retro-launcher.exe` (with `icon.ico`) |
 
-On macOS, copy the app to `/Applications` or `~/Applications` so Spotlight
-and Launchpad find it. The build isn't signed, so the first time you open
+On macOS, `./build-app.sh --install` also installs it as
+`/Applications/myapps/Retro Launcher.app` (where Chris's own Mac apps live;
+`RETRO_APPS_DIR` changes the folder), so Spotlight and Launchpad find it. The build isn't signed, so the first time you open
 it, macOS may ask you to confirm (Control-click → Open). It may also ask
 whether Retro Launcher may control System Events. Allow that: it's how the
 launcher brings emulator windows to the front.

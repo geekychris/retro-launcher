@@ -213,8 +213,8 @@ urls_3do() {
 # ---------------------------------------------------------------- the menu
 
 check_launcher() {
-    [[ -d "/Applications/Retro Launcher.app" ]] && ok "Retro Launcher installed" \
-        || bad "Retro Launcher not installed → cd $P/retro-launcher && ./build-app.sh && cp -R 'dist/Retro Launcher.app' /Applications/"
+    { [[ -d "/Applications/myapps/Retro Launcher.app" ]] || [[ -d "/Applications/Retro Launcher.app" ]]; } && ok "Retro Launcher installed" \
+        || bad "Retro Launcher not installed → cd $P/retro-launcher && ./build-app.sh --install"
 }
 up_launcher() {
     pgrep -f "Retro Launcher.app" >/dev/null && { ok "Retro Launcher already open"; return }
