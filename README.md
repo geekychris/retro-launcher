@@ -88,7 +88,8 @@ machine. See [Start-here scripts](docs/start-here.md).
 | ← → (A/D, Tab), 1–9 | wheel, click a card | d-pad / left stick | choose a machine |
 | Enter / Space | click the selected card | A | launch it, or switch to it when it's running |
 | Shift+Enter | | | launch it in the other boot mode, this time only |
-| B | click the boot line | X | toggle game selector ↔ plain boot (saved) |
+| B | click the boot line | X | toggle game selector ↔ plain boot (saved); on a NOT BUILT card, build it |
+| Shift+B | | | rebuild the machine's games / emulator (its `build_command`) |
 | S, then S again | | B | stop the emulator (also one started elsewhere) |
 | L | | Y | the last launch's log |
 | C | | Start | settings |
@@ -203,7 +204,25 @@ links = [
 ```
 
 Required: `title`, `process_match`, and `selector_command` or
-`plain_command`. Two value forms help a descriptor travel between machines:
+`plain_command`.
+
+**Building what's missing.** A descriptor can say how to build its game
+selector and emulator, so a fresh checkout shows **NOT BUILT — press B to
+build** instead of failing when it is launched:
+
+```toml
+build_command = ["{root}/scripts/build-emulator.sh", "{c64} arcade"]  # one command, or a list run in order
+build_cwd = "{root}"                                                 # optional; default: cwd
+build_paths = ["core", "disk"]       # the [paths] the build makes; one missing = NOT BUILT
+```
+
+B (or Enter, which then launches once the build succeeds) runs it with the
+log's last line and a progress bar on the card; L shows the whole log
+(`logs/<key>-build.log`), Shift+B rebuilds any time, and
+`./run.sh --build KEY` (or `bin/retro build KEY`) runs it in a terminal.
+Builds get your login shell's `PATH`, so Homebrew, Docker and cmake are found
+when the app is started from the Finder. Every built-in machine has one; see
+[Configuration](docs/configuration.md#building-whats-missing). Two value forms help a descriptor travel between machines:
 `{ mac = "...", windows = "...", linux = "...", default = "..." }` picks by OS,
 and `{ which = ["fs-uae", "~/.amiga-devbench/fs-uae", "/opt/homebrew/bin/fs-uae"] }`
 is the first candidate that exists, else the program found on `PATH`. A file
@@ -216,7 +235,7 @@ the machine's accent colour.
 A descriptor that doesn't parse, has a field of the wrong type or misses a
 required one is skipped and reported, never fatal: in the Systems view (P,
 then V) and by `./run.sh --systems`, which also prints the commands every
-machine resolves to and the paths that don't exist. Unknown fields are
+machine resolves to, the paths that don't exist and the machines that aren't built. Unknown fields are
 warnings. `bin/retro` drives every described machine too (`retro machines`,
 `retro here c64 devbench`, `retro down c64`). The design is in
 [ADR 0001](docs/adr/0001-system-descriptors.md).

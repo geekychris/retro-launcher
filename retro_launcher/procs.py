@@ -27,8 +27,9 @@ def split(cmd):
 class Launch:
     """One platform's running (or finished) launch."""
 
-    def __init__(self, key, log_path):
+    def __init__(self, key, log_path, verb="preparing"):
         self.key = key
+        self.verb = verb          # what the steps before the last one are doing
         self.log_path = log_path
         self.proc = None
         self.state = "idle"       # idle, preparing, running, exited, failed
@@ -86,7 +87,7 @@ class Launch:
                 if not argv:
                     continue
                 self._log("\n$ %s\n" % " ".join(shlex.quote(a) for a in argv))
-                self.message = "preparing: " + os.path.basename(argv[0])
+                self.message = "%s: %s" % (self.verb, os.path.basename(argv[0]))
                 p = self._popen(argv, cwd, env)
                 self.proc = p
                 rc = p.wait()
@@ -98,7 +99,9 @@ class Launch:
             argv = split(command)
             self._log("\n$ %s\n" % " ".join(shlex.quote(a) for a in argv))
             self.proc = self._popen(argv, cwd, env)
-            self.state, self.message = "running", "running"
+            self.state = "running"
+            self.message = "running" if self.verb == "preparing" else "%s: %s" % (
+                self.verb, os.path.basename(argv[0]))
             rc = self.proc.wait()
             self._log("\n[exit %d]\n" % rc)
             if self.stop_requested or rc == 0:
@@ -316,6 +319,44 @@ class UrlWatcher:
 
     def stop(self):
         self._stop = True
+
+
+_LOGIN_PATH = None
+
+
+def login_path():
+    """The PATH of the user's login shell (cached; "" on Windows or if it can't be
+    read). Builds need it: an app started from the Finder has a minimal PATH, with
+    no Homebrew, Docker or cmake on it."""
+    global _LOGIN_PATH
+    if _LOGIN_PATH is None:
+        _LOGIN_PATH = ""
+        if not WINDOWS:
+            shell = os.environ.get("SHELL") or "/bin/sh"
+            try:
+                out = subprocess.run([shell, "-lc", 'printf "\\n@@PATH@@%s@@PATH@@" "$PATH"'],
+                                     capture_output=True, text=True, timeout=10,
+                                     stdin=subprocess.DEVNULL).stdout
+                if out.count("@@PATH@@") >= 2:
+                    _LOGIN_PATH = out.split("@@PATH@@")[-2]
+            except (OSError, subprocess.SubprocessError):
+                pass
+    return _LOGIN_PATH
+
+
+def with_login_path(env):
+    """env with the login shell's PATH entries added in front of its own (no repeats)."""
+    extra = login_path()
+    if not extra:
+        return env
+    seen, parts = set(), []
+    for d in extra.split(os.pathsep) + env.get("PATH", "").split(os.pathsep):
+        if d and d not in seen:
+            seen.add(d)
+            parts.append(d)
+    env = dict(env)
+    env["PATH"] = os.pathsep.join(parts)
+    return env
 
 
 def spawn_detached(argv, cwd, log_path):

@@ -689,6 +689,10 @@ class App:
         self.axis_dir, self.axis_next = 0, 0.0
         logs = os.path.join(cfgmod.config_dir(), "logs")
         self.launches = {k: Launch(k, os.path.join(logs, k + ".log")) for k in self.cfg.keys()}
+        # each machine's build_command, when it is run (B on a "Not built" card)
+        self.builds = {k: Launch(k, os.path.join(logs, k + "-build.log"), verb="building")
+                       for k in self.cfg.keys()}
+        self.build_then_launch = {}     # key -> boot mode to launch in once its build succeeds
         self.art = self.load_art()
         self.art_index = {k: 0 for k in self.cfg.keys()}
         self.art_time = time.time()
@@ -778,8 +782,17 @@ class App:
             return "running", "RUNNING  " + fmt_time(ln.uptime())
         if ext:
             return "running", "RUNNING  (started elsewhere)"
+        bd = self.builds[key]
+        if bd.alive:
+            last = next((x.strip() for x in reversed(bd.tail(6)) if x.strip()), "")
+            return "busy", "BUILDING  %s  %s" % (fmt_time(bd.uptime()), last)
+        unbuilt = self.cfg.unbuilt(key)
+        if unbuilt and bd.state == "failed":
+            return "failed", "BUILD FAILED: %s (L log, B retry)" % bd.message
         if ln.state == "failed":
             return "failed", "FAILED: " + ln.message
+        if unbuilt:
+            return "unbuilt", "NOT BUILT (%s) — PRESS B TO BUILD" % ", ".join(unbuilt)
         missing = [n for n, _, ok in self.cfg.check_paths(key) if ok is False]
         if missing:
             return "missing", "MISSING: " + ", ".join(missing)
@@ -794,7 +807,13 @@ class App:
             self.switch_to(key)
             return
         if st == "busy":
-            self.say("%s is starting" % self.cfg.platform(key)["title"])
+            self.say("%s is %s" % (self.cfg.platform(key)["title"],
+                                   "building" if self.builds[key].alive else "starting"))
+            return
+        if st == "unbuilt" or (st == "failed" and self.cfg.unbuilt(key)):
+            # build first, then launch: never start an emulator on files that aren't there
+            self.build(key, then_launch=selector if selector is not None
+                       else self.cfg.selector_mode(key))
             return
         if self.cfg.general.get("stop_others_on_launch"):
             for k, ln in self.launches.items():
@@ -809,6 +828,50 @@ class App:
         self.say("Starting %s — %s" % (self.cfg.platform(key)["title"], self.cfg.label(key, sel)))
         self.launch_time = time.time()
         self.launched_key = key
+
+    def build(self, key, then_launch=None):
+        """Run the machine's build_command; its log is the card's progress line (L shows it)."""
+        title = self.cfg.platform(key)["title"]
+        bd = self.builds[key]
+        if bd.alive:
+            self.say("%s is already building (L for the log)" % title)
+            return False
+        plan = self.cfg.build_plan(key)
+        if not plan:
+            self.say("%s has no build_command (see its descriptor)" % title, 5)
+            return False
+        if self.launches[key].alive or self.watcher.found.get(key):
+            self.say("Stop %s before rebuilding it (S)" % title, 5)
+            return False
+        steps, cwd, env = plan
+        ln = self.launches[key]
+        if ln.state == "failed":            # the failure was the missing files
+            ln.state, ln.message = "idle", ""
+        bd.reported = False
+        bd.start(steps[:-1], steps[-1], cwd, env)
+        if then_launch is not None:
+            self.build_then_launch[key] = then_launch
+        else:
+            self.build_then_launch.pop(key, None)
+        self.say("Building %s — L shows the log" % title, 5)
+        return True
+
+    def check_builds(self):
+        """A build that finished: launch if asked to, else say how it went."""
+        for key, bd in self.builds.items():
+            if bd.alive or bd.state not in ("exited", "failed") or getattr(bd, "reported", False):
+                continue
+            bd.reported = True
+            title = self.cfg.platform(key)["title"]
+            then = self.build_then_launch.pop(key, None)
+            if bd.state == "failed":
+                self.say("%s build failed: %s (L for the log)" % (title, bd.message), 6)
+            elif self.cfg.unbuilt(key):
+                self.say("%s built, but still missing: %s" % (title, ", ".join(self.cfg.unbuilt(key))), 6)
+            elif then is not None:
+                self.launch(key, then)
+            else:
+                self.say("%s is built" % title)
 
     def emulator_pids(self, key):
         """The running emulator's processes: what the watcher saw, then
@@ -830,6 +893,12 @@ class App:
             self.say("%s is running, but its window couldn't be brought forward" % title, 5)
 
     def stop(self, key):
+        bd = self.builds[key]
+        if bd.alive:
+            bd.stop()
+            self.build_then_launch.pop(key, None)
+            self.say("Stopping the %s build" % self.cfg.platform(key)["title"])
+            return
         ln = self.launches[key]
         ext = self.watcher.found.get(key, [])
         if not ln.alive and not ext:
@@ -1033,11 +1102,20 @@ class App:
             alt = ev.mod & (pygame.KMOD_SHIFT | pygame.KMOD_ALT)
             self.launch(key, (not self.cfg.selector_mode(key)) if alt else None)
         elif k == pygame.K_b and key:
-            self.toggle_boot(key)
+            st, _ = self.status(key)
+            if ev.mod & pygame.KMOD_SHIFT:
+                self.build(key)                     # rebuild, whatever the state
+            elif st == "unbuilt" or (st == "failed" and self.cfg.unbuilt(key)):
+                self.build(key)
+            else:
+                self.toggle_boot(key)
         elif k == pygame.K_s and key:
             self.stop(key)
         elif k == pygame.K_l and key:
             ln = self.launches[key]
+            bd = self.builds[key]
+            if bd.alive or (bd.state != "idle" and (ln.state == "idle" or bd.started > ln.started)):
+                ln = bd                             # the build is the latest thing that happened
             lines = ln.tail(40) or ["(no log yet)"]
             wlog = os.path.join(os.path.dirname(ln.log_path), key + "-workbench.log")
             if self.engineer and os.path.exists(wlog):
@@ -1255,6 +1333,9 @@ class App:
                 ("ESC", "Quit", pygame.K_ESCAPE)]
         if st == "running":
             btns[0] = ("ENTER", "Switch to it", pygame.K_RETURN)
+        elif st == "unbuilt" or (st == "failed" and self.cfg.unbuilt(key)):
+            btns[0] = ("ENTER", "Build, then launch", pygame.K_RETURN)
+            btns[1] = ("B", "Build", pygame.K_b)
         if self.engineer:
             btns.insert(1, ("O", "Workbench", pygame.K_o))
             btns.insert(len(btns) - 1, ("V", "Systems", pygame.K_v))
@@ -1330,6 +1411,7 @@ class App:
             pygame.draw.rect(self.screen, WARN if starting else (OK if up else (150, 156, 176)), wr,
                              border_radius=wr.h // 2)
             self.screen.blit(ws, ws.get_rect(center=wr.center))
+        self.build_badge(key, x + inset, y + inset, iw, ih, u)
         self.rects.append((body, ("card", key)))
         # text
         ty = y + h_img + int(14 * u)
@@ -1362,13 +1444,53 @@ class App:
         ty += s.get_height() + int(10 * u)
         # status pill
         st, text = self.status(key)
-        col = {"running": OK, "busy": WARN, "failed": BAD, "missing": BAD, "ready": (170, 180, 205)}[st]
+        col = {"running": OK, "busy": WARN, "failed": BAD, "missing": BAD, "unbuilt": WARN,
+               "ready": (170, 180, 205)}[st]
         pf = F.get("bold", int(18 * u))
         ps = pf.render(fit_text(pf, text, tw - 24), True, (10, 12, 20))
         pr = pygame.Rect(tx, ty, ps.get_width() + int(22 * u), ps.get_height() + int(8 * u))
         if pr.bottom < y + h - 4:
             pygame.draw.rect(self.screen, col, pr, border_radius=pr.h // 2)
             self.screen.blit(ps, ps.get_rect(center=pr.center))
+    def build_badge(self, key, x, y, iw, ih, u):
+        """On the artwork, so it shows however small the card: Not built / Building
+        (with the build log's last line) / Build failed."""
+        bd = self.builds[key]
+        unbuilt = self.cfg.unbuilt(key)
+        if bd.alive:
+            head, col = "BUILDING  " + fmt_time(bd.uptime()), WARN
+            line = next((s.strip() for s in reversed(bd.tail(6)) if s.strip()), "")
+        elif unbuilt and bd.state == "failed":
+            head, col, line = "BUILD FAILED", BAD, "L: log   B: try again"
+        elif unbuilt:
+            head, col, line = "NOT BUILT", WARN, "Press B to build"
+        else:
+            return
+        veil = pygame.Surface((iw, ih), pygame.SRCALPHA)
+        veil.fill((6, 8, 16, 150))
+        self.screen.blit(veil, (x, y))
+        F = self.fonts
+        hf = fit_font(F, "bold", int(26 * u), head, iw - int(24 * u), int(12 * u))
+        hs = hf.render(head, True, (10, 12, 20))
+        hr = pygame.Rect(0, 0, hs.get_width() + int(24 * u), hs.get_height() + int(8 * u))
+        hr.center = (x + iw // 2, y + ih // 2 - int(14 * u))
+        pygame.draw.rect(self.screen, col, hr, border_radius=hr.h // 2)
+        self.screen.blit(hs, hs.get_rect(center=hr.center))
+        if line:
+            lf = F.get("body", max(10, int(16 * u)))
+            ls = lf.render(fit_text(lf, line, iw - int(16 * u)), True, INK)
+            self.screen.blit(ls, ls.get_rect(midtop=(x + iw // 2, hr.bottom + int(8 * u))))
+        if bd.alive:
+            # an indeterminate progress bar: the build doesn't say how far it is
+            bw, bh = iw - int(40 * u), max(3, int(5 * u))
+            bx, by = x + int(20 * u), y + ih - int(18 * u)
+            pygame.draw.rect(self.screen, (40, 46, 70), (bx, by, bw, bh), border_radius=bh)
+            seg = bw // 4
+            off = int((time.time() * 0.6 % 1.0) * (bw + seg)) - seg
+            a, b = max(bx, bx + off), min(bx + bw, bx + off + seg)
+            if b > a:
+                pygame.draw.rect(self.screen, col, (a, by, b - a, bh), border_radius=bh)
+
     def draw_workbench_panel(self, key, box, acc, u):
         """Power Engineer mode: the selected machine's developer workbench."""
         if box.h < int(60 * u):
@@ -1488,6 +1610,7 @@ class App:
                 elif ev.type == pygame.MOUSEWHEEL:
                     self.move(-ev.y)
             self.manage_visibility()
+            self.check_builds()
             if self.wb_pending:
                 self.poll_workbenches()
             if self.hidden:

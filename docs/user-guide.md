@@ -45,6 +45,9 @@ button can be clicked.
 | **RUNNING (started elsewhere)** | A matching emulator process is running that this launcher didn't start: from a terminal, a script or an earlier launcher |
 | **STARTING** / **PREPARING: …** | The steps before the boot are running (e.g. writing the boot flag); the pill names the program running |
 | **FAILED: …** | The last launch failed or the emulator exited with an error. Press L for the log |
+| **NOT BUILT (name, …) — PRESS B TO BUILD** | The machine's games or emulator haven't been built in its project yet (the `build_paths` named don't exist). The artwork says NOT BUILT too. B builds it; Enter builds it and then launches |
+| **BUILDING 1:05 …** | Its build is running; the pill and the artwork show the last line of the build log, with a progress bar. L shows the log, S stops the build |
+| **BUILD FAILED: …** | The build exited with an error. L shows its log; B tries again |
 | **MISSING: name, …** | These paths from the machine's settings don't exist. Press C to fix them |
 
 The running status comes from a process watcher that checks every two
@@ -139,7 +142,26 @@ output to a log per machine:
 * Linux: `~/.config/retro-launcher/logs/<machine>.log`
 * Windows: `%APPDATA%\RetroLauncher\logs\<machine>.log`
 
-**L** shows the last 40 lines. Any key closes it.
+**L** shows the last 40 lines. Any key closes it. When a build ran more
+recently than a launch (or is running), L shows the build's log instead,
+`<machine>-build.log` in the same folder.
+
+## Building a machine
+
+Every machine's descriptor can say how to build what its game selector needs
+(`build_command`, see [Configuration](configuration.md#building-whats-missing)):
+the Atari ST's games drive, the 3DO's Arcade disc and emulator core, the
+Atari 8-bit's emulator and arcade disk, and so on. When that hasn't been done
+in the project's checkout, the card says **NOT BUILT** instead of failing at
+launch:
+
+* **B** builds it; **Enter** builds it and launches when the build succeeds.
+* While it builds, the card shows **BUILDING** with the time, the last line of
+  the build's output and a progress bar. **L** shows the log; **S** stops it.
+* **Shift+B** rebuilds a machine whatever its state (it must not be running),
+  for example after pulling new games. The AmigaOS 4 launcher lives inside the
+  dev hard file, where the card can't see it, so Shift+B is how to rebuild it.
+* From a terminal: `./run.sh --build atari`, or `bin/retro build atari`.
 
 ## Power Engineer mode
 
@@ -252,7 +274,8 @@ After you save a path, its ✓ / ✗ shows whether the new value exists.
 | ← → (A/D, Tab), 1–9 | wheel, click a card | d-pad / left stick | choose a machine |
 | Enter / Space | click the selected card, double-click any card | A | launch, or switch to a running machine |
 | Shift+Enter (or Alt+Enter) | | | launch in the other boot mode, once |
-| B | click the boot line | X | toggle game selector ↔ plain boot |
+| B | click the boot line | X | toggle game selector ↔ plain boot; on a NOT BUILT card, build it |
+| Shift+B | | | rebuild the machine (its `build_command`) |
 | S, S | | B | stop the emulator |
 | L | | Y | the last launch's log |
 | C | | Start / Back | settings |

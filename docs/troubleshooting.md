@@ -1,5 +1,6 @@
 # Troubleshooting
 
+* [A card says NOT BUILT or BUILD FAILED](#a-card-says-not-built-or-build-failed)
 * [A card says MISSING](#a-card-says-missing)
 * [A card says FAILED](#a-card-says-failed)
 * [A machine boots the wrong way](#a-machine-boots-the-wrong-way)
@@ -10,6 +11,24 @@
 * [Gamepads](#gamepads)
 * [Windows](#windows)
 * [Linux](#linux)
+
+## A card says NOT BUILT or BUILD FAILED
+
+NOT BUILT means the machine's project hasn't built its games or emulator yet
+(`build_paths` from its descriptor don't exist). Press **B** to build, or
+**Enter** to build and then launch. If the build fails, **L** shows its log
+(`logs/<key>-build.log`); fix the cause in that project and press B again.
+The usual causes:
+
+* **Docker isn't running**, or lost its x86 emulation (3DO: "the devkit
+  compilers can't execute in Docker"). Start Docker; the 3DO build re-registers
+  the emulation itself (`scripts/build-toolchain-image.sh`).
+* **A tool is missing** (cmake, SDL2, autoconf). The log names it; the
+  project's `./<tool> doctor` or `setup.sh` lists what it needs.
+* **A BIOS or ROM is missing.** The launcher never downloads those; see the
+  project's README.
+
+To run a build in a terminal instead: `./run.sh --build KEY`.
 
 ## A card says MISSING
 

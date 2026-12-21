@@ -18,6 +18,9 @@ prepare_selector = []
 prepare_plain = []
 # text in the command line of the window that is running (the launcher also tracks what it
 # started); macOS shows a venv's python as the framework Python, so match what follows it
+# ZEsarUX, then every game, the menu and the SD image
+build_command = ["{root}/scripts/build-emulator.sh", "{zx} arcade --image-only"]
+build_paths = ["emulator", "arcade"]
 process_match = "{emulator}"
 
 [paths]

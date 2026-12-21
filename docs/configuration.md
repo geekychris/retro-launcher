@@ -151,6 +151,9 @@ DISPLAY_ARG = "cocoa,full-screen=on,zoom-to-fit=on,show-cursor=on"
 | `cwd` | The working folder for every command (may use `{name}`) |
 | `env`, `env_fullscreen` | Environment variables for every command; the second set only with `emulator_fullscreen` |
 | `process_match` | Text in a process's command line that means this emulator is running |
+| `build_command` | *(optional)* a command, or a list run in order, that builds the games and/or emulator. See [Building what's missing](#building-whats-missing) |
+| `build_cwd` | *(optional)* the folder the build runs in (default: `cwd`) |
+| `build_paths` | *(optional)* the `[paths]` names the build makes; when one is missing the card says NOT BUILT (default: every path) |
 
 ## Command templates
 
@@ -182,6 +185,43 @@ The variables are the machine's `[paths]` entries plus these:
 No shell is involved, so pipes, `&&` and redirection don't work. To chain
 commands, use prepare steps or a script.
 
+## Building what's missing
+
+`build_command` builds what the game selector needs: the games, the menu disk
+and, where the project builds its own, the emulator. It follows the same
+template rules as the other commands and is one command or a list run in
+order, stopping at the first that fails. The Atari 8-bit's:
+
+```toml
+build_command = ["{root}/scripts/build-emulator.sh", "{a8} arcade --image-only"]
+build_paths = ["emulator", "arcade"]
+```
+
+When a `build_paths` entry doesn't exist, the card says **NOT BUILT — PRESS B
+TO BUILD**. B runs the build in the background with its output in
+`logs/<key>-build.log` and the last line on the card; Enter does the same and
+launches once the build succeeds, so the emulator is never started on files
+that aren't there. Shift+B rebuilds at any time. Use `build_paths = []` when
+the build's result can't be seen from the host (the AmigaOS 4 launcher, which
+is written into a hard file): the card never says NOT BUILT, and Shift+B
+still rebuilds.
+
+The build runs with the machine's `env` plus your login shell's `PATH`
+(an app started from the Finder has a minimal one), in `build_cwd`, else `cwd`.
+
+What the built-in machines build:
+
+| Machine | `build_command` | `build_paths` |
+|---|---|---|
+| Classic Amiga | amiga_mcp's `scripts/build-example-68k.sh launcher`, then `{helper} copy` it to `DH2:Dev/launcher` | `launcher` |
+| AmigaOS 4.1 | `scripts/build-example-ppc.sh launcher`, then `{helper} hdf-put` it into the dev HDF as `DH1:launcher` | (none) |
+| Atari ST | Hatari (`cmake` configure + build), then `make_drive.py` (every game and the launcher) | `hatari`, `drive` |
+| 3DO | `build-toolchain-image.sh`, `build-emulator.sh` (the Opera core), `3do build arcade`, `3do build planet_chomp` | `core`, `arcade`, `game` |
+| ZX Spectrum | `build-emulator.sh`, `zx arcade --image-only` | `emulator`, `arcade` |
+| Atari 8-bit | `build-emulator.sh`, `a8 arcade --image-only` | `emulator`, `arcade` |
+| Commodore 64 | `build-emulator.sh`, `c64 arcade` | `core`, `disk` |
+| Atari Lynx | `build-emulator.sh` (the arcade menu builds each game when picked) | `emulator` |
+
 ## Prepare steps and the hooks helper
 
 `prepare_selector` and `prepare_plain` are lists of commands run one after
@@ -201,6 +241,12 @@ template, `{helper}` expands to `python -m retro_launcher.hooks`, or
 {helper} hdf-flag on|off HDF NAME [--xdftool X]
     on: write the file NAME into the root of the Amiga hard file HDF
     off: delete it (via amitools' xdftool; only while nothing has HDF open)
+
+{helper} copy SRC DST
+    copy a freshly built file into place (build_command), creating DST's folder
+
+{helper} hdf-put HDF SRC NAME [--xdftool X]
+    write SRC into the root of HDF as NAME, replacing it (emulator stopped)
 ```
 
 You can run it yourself too:
@@ -315,7 +361,8 @@ art, a card shows a title card drawn in its accent colour.
 
 ## Checking a configuration
 
-* **On the menu:** a card says MISSING and names any paths that don't exist.
+* **On the menu:** a card says MISSING and names any paths that don't exist,
+  or NOT BUILT when its `build_paths` are missing (B builds it).
 * **In the settings:** each path shows its expansion and ✓ / ✗. **Preview
   commands** shows the exact prepare steps, command and working folder for
   both boot modes.
