@@ -19,6 +19,8 @@ from retro_launcher import config as cfgmod  # noqa: E402
 from retro_launcher import systems, tomlio  # noqa: E402
 
 LEGACY = ["amiga68k", "amigaos4", "atari", "3do"]
+BUILD_FIELDS = ("build_command", "build_cwd", "build_paths")
+BUILD_ONLY_PATHS = {"amiga68k": {"launcher"}, "amigaos4": set(), "atari": set(), "3do": {"core"}}
 NEW = ["spectrum", "a8", "c64", "lynx"]
 
 
@@ -64,6 +66,11 @@ def test_builtin_machines_are_exactly_the_old_hard_coded_ones(env):
     for key in LEGACY:
         mine = dict(platforms[key])
         mine.pop("order")
+        # added since (RETROKIT-36): how to build what the selector needs, and the
+        # paths that build makes; everything the old code had is unchanged
+        for f in BUILD_FIELDS:
+            mine.pop(f, None)
+        mine["paths"] = {k: v for k, v in mine["paths"].items() if k not in BUILD_ONLY_PATHS[key]}
         assert mine == legacy[key], key
     assert list(platforms)[:4] == LEGACY_ORDER
 

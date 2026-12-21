@@ -18,6 +18,9 @@ prepare_selector = []
 prepare_plain = []
 # text in the command line of the window that is running (the launcher also tracks what it
 # started); macOS shows a venv's python as the framework Python, so match what follows it
+# Atari800 with the a8h harness, then every game and the menu on the ATR
+build_command = ["{root}/scripts/build-emulator.sh", "{a8} arcade --image-only"]
+build_paths = ["emulator", "arcade"]
 process_match = "atari800-a8h-sdl"
 
 [paths]

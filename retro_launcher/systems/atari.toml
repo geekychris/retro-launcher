@@ -14,6 +14,13 @@ selector_command = "{python} {atari_root}/st_launcher/make_drive.py --no-build -
 plain_command = "{hatari} --agent-port 7777 --agent-rom-dir {hatari_root}/roms --tos {tos} --confirm-quit off --machine ste --memsize 4 --monitor rgb --dsp none --ttram 0 --natfeats on --harddrive {drive} ?fullscreen:--fullscreen"
 prepare_selector = []
 prepare_plain = []
+# Hatari (CMake, incremental) and then every game plus the launcher on the C: drive
+build_command = [
+    "cmake -S {hatari_root} -B {hatari_root}/build -DCMAKE_OSX_ARCHITECTURES=arm64",
+    "cmake --build {hatari_root}/build -j 8",
+    "{python} {atari_root}/st_launcher/make_drive.py",
+]
+build_paths = ["hatari", "drive"]
 process_match = "{hatari}"
 
 [paths]

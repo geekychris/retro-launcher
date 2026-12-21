@@ -14,6 +14,15 @@ selector_command = "{tdo} --bios {bios} run --scale {scale} ?fullscreen:--fullsc
 plain_command = "{tdo} --bios {bios} run --scale {scale} ?fullscreen:--fullscreen {game}"
 prepare_selector = []
 prepare_plain = []
+# the toolchain image (re-registers x86 emulation if Docker lost it), the Opera core,
+# then the Arcade disc and the single-disc game
+build_command = [
+    "{root}/scripts/build-toolchain-image.sh",
+    "{root}/scripts/build-emulator.sh",
+    "{root}/3do build arcade",
+    "{root}/3do build planet_chomp",
+]
+build_paths = ["core", "arcade", "game"]
 process_match = "{tdo} --bios"
 
 [paths]
@@ -23,6 +32,7 @@ bios = "panafz10.bin"
 scale = "3"
 arcade = "{root}/projects/arcade/build/arcade.iso"
 game = "{root}/projects/planet_chomp/build/planet_chomp.iso"
+core = { mac = "{root}/emulator/build/opera_libretro.dylib", default = "{root}/emulator/build/opera_libretro.so" }
 
 [env]
 

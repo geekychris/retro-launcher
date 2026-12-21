@@ -25,7 +25,7 @@ import shutil
 import sys
 
 from . import systems, tomlio
-from .procs import split
+from .procs import split, with_login_path
 
 APP = "retro-launcher"
 MAC = sys.platform == "darwin"
@@ -114,6 +114,9 @@ boot_to_selector: "default" (follow [general]), "on" or "off".
 prepare_*: commands run, in order, before the emulator starts.
 process_match: text in a running process's command line that means
 this emulator is already running.
+build_command: what builds the games or the emulator (a command or a
+list); build_paths: the [paths] it makes. When one is missing the card
+says "Not built" and B builds it (Shift+B rebuilds any time).
 [workbench]: Power Engineer mode. url = checked to see whether it's up;
 start = command that brings it up ("" = launching the machine does);
 links = "Label|kind|target", kind open (browser), copy (clipboard) or
@@ -299,6 +302,35 @@ class Config:
                 path = os.path.join(cwd, path)
             out.append((name, val, os.path.exists(path)))
         return out
+
+    # ---- building what's missing ----
+
+    def build_steps(self, key):
+        """The build_command as a list of templates (empty: none set)."""
+        cmd = self.platform(key).get("build_command") or []
+        steps = [cmd] if isinstance(cmd, str) else list(cmd)
+        return [s for s in steps if str(s).strip()]
+
+    def build_plan(self, key):
+        """(steps [argv], cwd, env) for the machine's build, or None if it has none."""
+        steps = self.build_steps(key)
+        if not steps:
+            return None
+        _, _, cwd, env = self.plan(key, True)
+        p = self.platform(key)
+        bcwd = self.expand(key, p.get("build_cwd", "")) if p.get("build_cwd") else None
+        return [self.argv(key, s, False) for s in steps], bcwd or cwd, with_login_path(env)
+
+    def unbuilt(self, key):
+        """The build_paths that are missing, when the machine has a build_command
+        ([] when it's built, or can't be built from here)."""
+        if not self.build_steps(key):
+            return []
+        names = self.platform(key).get("build_paths")
+        checks = self.check_paths(key)
+        if names is not None:
+            checks = [c for c in checks if c[0] in names]
+        return [n for n, _, ok in checks if ok is False]
 
     # ---- Power Engineer mode ----
 

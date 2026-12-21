@@ -15,6 +15,13 @@ selector_command = "{fsuae} {fsuae_config} ?fullscreen:--fullscreen=1"
 plain_command = "{fsuae} {fsuae_config} ?fullscreen:--fullscreen=1"
 prepare_selector = ["{helper} flag off {dev_dir}/launcher.skip"]
 prepare_plain = ["{helper} flag on {dev_dir}/launcher.skip"]
+# the game selector: amiga_mcp's GadTools launcher, cross-compiled (Docker) and copied
+# into the shared folder FS-UAE mounts as DH2:
+build_command = [
+    "{amiga_mcp}/scripts/build-example-68k.sh launcher",
+    "{helper} copy {amiga_mcp}/examples/launcher/launcher {launcher}",
+]
+build_paths = ["launcher"]
 process_match = "{fsuae}"
 
 [paths]
@@ -23,6 +30,7 @@ fsuae = { which = ["fs-uae", "~/.amiga-devbench/fs-uae", "/opt/homebrew/bin/fs-u
 fsuae_config = "~/Documents/FS-UAE/Configurations/AmiKit-Debug.fs-uae"
 dev_dir = "/Applications/AmiKit.app/Contents/SharedSupport/prefix/drive_c/AmiKit/Dropbox/Dev"
 amiga_mcp = "{projects}/amiga_mcp"
+launcher = "{dev_dir}/launcher"
 
 [env]
 

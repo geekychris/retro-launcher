@@ -11,6 +11,7 @@
 #   retro down    [MACHINE...] stop (everything but Docker by default)
 #   retro restart [MACHINE...] stop, then start
 #   retro check   [MACHINE...] test that every part is installed
+#   retro build   MACHINE...   build its games / emulator (its descriptor's build_command)
 #   retro urls    [MACHINE...] the addresses to connect to, and which answer
 #   retro status               what's running
 #
@@ -232,6 +233,7 @@ check_described() {
     described $1 || { bad "no descriptor for $1"; return }
     local m; for m in $R_MISSING; do bad "missing: ${m%%=*} → ${m#*=}"; done
     (( $#R_MISSING )) || ok "every path in the descriptor exists"
+    (( $#R_UNBUILT )) && bad "not built: ${(j:, :)R_UNBUILT} (retro build $1)"
     if [[ -n $R_WB_URL ]]; then
         if answers $R_WB_URL; then ok "devbench answering at $R_WB_URL"
         else local hp=${${R_WB_URL#*://}%%/*}; listens $hp && bad "port ${hp##*:} is taken by something else" || ok "port ${hp##*:} free"; fi
@@ -339,7 +341,7 @@ here() {  # here MACHINE [start|stop|restart|check|urls|status|devbench]
 cmd=${1:-status}; shift 2>/dev/null
 case $cmd in
     here) here "$@"; exit $? ;;
-    help|-h|--help) sed -n '3,27p' $0 | sed 's/^# \{0,1\}//'; exit 0 ;;
+    help|-h|--help) sed -n '3,28p' $0 | sed 's/^# \{0,1\}//'; exit 0 ;;
     machines) print -l $MACHINES; exit 0 ;;
 esac
 for m in $DESCRIBED; do      # functions for the described machines
@@ -367,6 +369,9 @@ case $cmd in
     urls)
         (( $#what )) || what=($MACHINES)
         for w in $what; do head1 "${TITLE[$w]}"; urls_$w; done ;;
+    build)
+        (( $#what )) || { say "usage: ${0:t} build MACHINE..."; exit 2 }
+        for w in $what; do head1 "${TITLE[$w]}: building"; launcher --build $w || exit $?; done ;;
     status) status ;;
-    *) sed -n '3,27p' $0 | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '3,28p' $0 | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

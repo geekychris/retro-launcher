@@ -15,6 +15,14 @@ in config.toml (see docs/configuration.md), plus:
   key     the system's key (default: the file's name, or the project folder's)
   order   where it sits on the menu, lowest first (default 1000)
 
+and, to build what the game selector needs when it isn't there:
+
+  build_command  a command, or a list run in order, that builds the games
+                 and/or the emulator (same template rules as the others)
+  build_cwd      the folder it runs in (default: cwd)
+  build_paths    the [paths] names the build produces; when one is missing
+                 the card says "Not built" (default: every path)
+
 A value can depend on the OS, { mac = "...", windows = "...", linux = "...",
 default = "..." }, or be the first path that exists, { which = ["program",
 "candidate", ...] } (else the program found on PATH, else its name).
@@ -54,6 +62,7 @@ FIELDS = {
     "selector_command": str, "plain_command": str,
     "prepare_selector": "strs", "prepare_plain": "strs",
     "process_match": str,
+    "build_command": "cmds", "build_cwd": str, "build_paths": "strs",
     "paths": "table", "env": "table", "env_fullscreen": "table",
     "workbench": dict,
 }
@@ -121,6 +130,8 @@ def resolve(value, here):
 
 
 def _type_ok(v, t):
+    if t == "cmds":     # one command, or a list of them run in order
+        return isinstance(v, str) or _type_ok(v, "strs")
     if t == "strs":
         return isinstance(v, list) and all(isinstance(x, str) for x in v)
     if t == "table":
@@ -139,7 +150,8 @@ def check_fields(d):
             warnings.append("unknown field %r (ignored by the launcher)" % k)
         elif not _type_ok(v, t):
             errors.append("%s: expected %s, got %r" % (
-                k, {"strs": "a list of strings", "table": "a table of strings"}.get(
+                k, {"strs": "a list of strings", "table": "a table of strings",
+                     "cmds": "a string or a list of strings"}.get(
                     t, getattr(t, "__name__", "a string")), v))
     wb = d.get("workbench")
     if isinstance(wb, dict):
@@ -154,6 +166,12 @@ def check_fields(d):
             if len(parts) != 3 or parts[1] not in ("open", "copy", "run"):
                 errors.append("workbench link %r: expected Label|open|url, Label|copy|text "
                               "or Label|run|command" % link)
+    # (only when this file has its own [paths]: an override may lean on the base's)
+    paths = d.get("paths") if isinstance(d.get("paths"), dict) else None
+    builds = d.get("build_paths", [])
+    for name in builds if paths is not None and _type_ok(builds, "strs") else []:
+        if name not in paths:
+            warnings.append("build_paths: %r is not in [paths]" % name)
     return errors, warnings
 
 

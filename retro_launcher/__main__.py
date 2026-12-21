@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 """python -m retro_launcher [--windowed] [--config FILE] [--launch KEY] [--print KEY]
-                           [--systems] [--describe KEY]"""
+                           [--systems] [--build KEY] [--describe KEY]"""
 import argparse
 import shlex
 import sys
@@ -35,9 +35,43 @@ def print_systems(cfg):
             print("    workbench: %s  start: %s" % (url or "-", quote(start) if start else "(the launch)"))
         for label, kind, target in cfg.workbench_links(k):
             print("      %s [%s] %s" % (label, kind, quote(target) if isinstance(target, list) else target))
+        bp = cfg.build_plan(k)
+        if bp:
+            steps, bcwd, _ = bp
+            for x in steps:
+                print("    build: %s%s" % (quote(x), ("  (in %s)" % bcwd) if bcwd else ""))
         missing = [n for n, _, ok in cfg.check_paths(k) if ok is False]
         if missing:
             print("    missing paths: " + ", ".join(missing))
+        unbuilt = cfg.unbuilt(k)
+        if unbuilt:
+            print("    NOT BUILT: %s (python -m retro_launcher --build %s)" % (", ".join(unbuilt), k))
+
+
+def run_build(cfg, key):
+    """Run one machine's build_command in this terminal; the exit code of the first failing step."""
+    import subprocess
+    plan = cfg.build_plan(key)
+    if not plan:
+        print("%s has no build_command" % key, file=sys.stderr)
+        return 2
+    steps, cwd, env = plan
+    for argv in steps:
+        print("$ " + quote(argv) + (("   (in %s)" % cwd) if cwd else ""), flush=True)
+        try:
+            rc = subprocess.run(argv, cwd=cwd, env=env).returncode
+        except FileNotFoundError as e:
+            print("not found: %s" % (e.filename or e), file=sys.stderr)
+            return 127
+        if rc:
+            print("build step failed (exit %d)" % rc, file=sys.stderr)
+            return rc
+    left = cfg.unbuilt(key)
+    if left:
+        print("built, but still missing: " + ", ".join(left), file=sys.stderr)
+        return 1
+    print("%s is built" % key)
+    return 0
 
 
 def describe_shell(cfg, key):
@@ -66,6 +100,7 @@ def describe_shell(cfg, key):
     print("R_LINKS=(%s)" % quote(links))
     missing = [n + "=" + e for n, e, ok in cfg.check_paths(key) if ok is False]
     print("R_MISSING=(%s)" % quote(missing))
+    print("R_UNBUILT=(%s)" % quote(cfg.unbuilt(key)))
 
 
 def main(argv=None):
@@ -87,6 +122,8 @@ def main(argv=None):
     ap.add_argument("--systems", action="store_true",
                     help="list every machine's descriptor, where it came from and the commands "
                          "it resolves to, and exit (launches nothing)")
+    ap.add_argument("--build", metavar="KEY",
+                    help="run this machine's build_command here (builds its games or emulator), and exit")
     ap.add_argument("--describe", metavar="KEY", help=argparse.SUPPRESS)   # bin/retro's shell form
     ap.add_argument("--keys", action="store_true", help=argparse.SUPPRESS)  # bin/retro: every key
     a = ap.parse_args(argv)
@@ -94,6 +131,13 @@ def main(argv=None):
         from .config import Config
         print(" ".join(Config(a.config).keys()))
         return 0
+    if a.build:
+        from .config import Config
+        cfg = Config(a.config)
+        if a.build not in cfg.keys():
+            print("unknown machine: %s (%s)" % (a.build, " ".join(cfg.keys())), file=sys.stderr)
+            return 2
+        return run_build(cfg, a.build)
     if a.systems or a.describe:
         from .config import Config
         cfg = Config(a.config)

@@ -14,6 +14,14 @@ selector_command = "{start_script}"
 plain_command = "{start_script}"
 prepare_selector = ["{helper} hdf-flag off {dev_hdf} launcher.skip --xdftool {xdftool}"]
 prepare_plain = ["{helper} hdf-flag on {dev_hdf} launcher.skip --xdftool {xdftool}"]
+# the game selector: the launcher for PowerPC, written into the dev hardfile as
+# DH1:launcher (only while QEMU is stopped). It lives inside the HDF, so the card
+# can't tell it is missing: Shift+B rebuilds it.
+build_command = [
+    "{amiga_mcp}/scripts/build-example-ppc.sh launcher",
+    "{helper} hdf-put {dev_hdf} {amiga_mcp}/examples/launcher/launcher_os4 launcher --xdftool {xdftool}",
+]
+build_paths = []
 process_match = "qemu-system-ppc"
 
 [paths]

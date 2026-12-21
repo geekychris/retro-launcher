@@ -9,9 +9,17 @@ Both Amiga boots start their on-machine game launcher unless a
                                       a file inside an Amiga hardfile, via
                                       amitools' xdftool (only while the
                                       emulator using the HDF is stopped)
+
+and two for build commands (build_command), which put a freshly built
+program where the emulator will find it:
+
+  copy SRC DST                        a file, creating DST's folder
+  hdf-put HDF SRC NAME [--xdftool X]  a file into an Amiga hardfile
+                                      (replacing NAME; emulator stopped)
 """
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -59,6 +67,35 @@ def hdf_flag(state, hdf, name, xdftool):
     return r.returncode
 
 
+def copy(src, dst):
+    if not os.path.isfile(src):
+        sys.stderr.write("not built: %s\n" % src)
+        return 1
+    os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
+    shutil.copy2(src, dst)
+    print("copied", src, "->", dst)
+    return 0
+
+
+def hdf_put(hdf, src, name, xdftool):
+    if not os.path.isfile(src):
+        sys.stderr.write("not built: %s\n" % src)
+        return 1
+    base = [xdftool, hdf, "open", "part=0", "+"]
+    listing = subprocess.run(base + ["list"], capture_output=True, text=True)
+    if listing.returncode:
+        sys.stderr.write(listing.stdout + listing.stderr)
+        return listing.returncode
+    if any(line.split()[:1] == [name] for line in listing.stdout.splitlines()):
+        r = subprocess.run(base + ["delete", name])
+        if r.returncode:
+            return r.returncode
+    r = subprocess.run(base + ["write", src, name])
+    if r.returncode == 0:
+        print("wrote", src, "to", hdf, "as", name)
+    return r.returncode
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="retro_launcher.hooks", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -71,9 +108,21 @@ def main(argv=None):
     h.add_argument("hdf")
     h.add_argument("name")
     h.add_argument("--xdftool", default="xdftool")
+    c = sub.add_parser("copy")
+    c.add_argument("src")
+    c.add_argument("dst")
+    hp = sub.add_parser("hdf-put")
+    hp.add_argument("hdf")
+    hp.add_argument("src")
+    hp.add_argument("name")
+    hp.add_argument("--xdftool", default="xdftool")
     a = ap.parse_args(argv)
     if a.cmd == "flag":
         return flag(a.state, a.path)
+    if a.cmd == "copy":
+        return copy(a.src, a.dst)
+    if a.cmd == "hdf-put":
+        return hdf_put(a.hdf, a.src, a.name, a.xdftool)
     return hdf_flag(a.state, a.hdf, a.name, a.xdftool)
 
 
