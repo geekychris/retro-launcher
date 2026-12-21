@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: MIT
 """python -m retro_launcher [--windowed] [--config FILE] [--launch KEY] [--print KEY]
-                           [--systems] [--build KEY] [--describe KEY]"""
+                           [--systems] [--build KEY] [--describe KEY]
+       python -m retro_launcher --update-all [--dry-run] [--force] [--only KEYS] ...
+                           (pull every machine's repos and build what's missing;
+                           --update-all --help for the rest)"""
 import argparse
 import shlex
 import sys
@@ -48,29 +51,38 @@ def print_systems(cfg):
             print("    NOT BUILT: %s (python -m retro_launcher --build %s)" % (", ".join(unbuilt), k))
 
 
-def run_build(cfg, key):
-    """Run one machine's build_command in this terminal; the exit code of the first failing step."""
+def run_build(cfg, key, out=None):
+    """Run one machine's build_command; the exit code of the first failing step.
+
+    Its output goes to this terminal, or to the open file `out` (bin/retro-update-all's
+    per-machine log): the same steps either way."""
     import subprocess
+    err = out or sys.stderr
+    out = out or sys.stdout
     plan = cfg.build_plan(key)
     if not plan:
-        print("%s has no build_command" % key, file=sys.stderr)
+        print("%s has no build_command" % key, file=err)
         return 2
     steps, cwd, env = plan
     for argv in steps:
-        print("$ " + quote(argv) + (("   (in %s)" % cwd) if cwd else ""), flush=True)
+        print("$ " + quote(argv) + (("   (in %s)" % cwd) if cwd else ""), file=out, flush=True)
         try:
-            rc = subprocess.run(argv, cwd=cwd, env=env).returncode
+            if out is sys.stdout:
+                rc = subprocess.run(argv, cwd=cwd, env=env).returncode
+            else:
+                rc = subprocess.run(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                    stdout=out, stderr=subprocess.STDOUT).returncode
         except FileNotFoundError as e:
-            print("not found: %s" % (e.filename or e), file=sys.stderr)
+            print("not found: %s" % (e.filename or e), file=err)
             return 127
         if rc:
-            print("build step failed (exit %d)" % rc, file=sys.stderr)
+            print("build step failed (exit %d)" % rc, file=err, flush=True)
             return rc
     left = cfg.unbuilt(key)
     if left:
-        print("built, but still missing: " + ", ".join(left), file=sys.stderr)
+        print("built, but still missing: " + ", ".join(left), file=err)
         return 1
-    print("%s is built" % key)
+    print("%s is built" % key, file=out)
     return 0
 
 
@@ -108,6 +120,9 @@ def main(argv=None):
     if argv[:1] == ["--hooks"]:                 # the frozen app's {helper}
         from .hooks import main as hooks_main
         return hooks_main(argv[1:])
+    if argv[:1] == ["--update-all"]:            # bin/retro-update-all, retro update
+        from .update import main as update_main
+        return update_main(argv[1:])
     ap = argparse.ArgumentParser(prog="retro_launcher",
                                  description="Full-screen launcher for retro machine emulators "
                                              "(Amiga, AmigaOS 4, Atari ST, 3DO, ZX Spectrum, "
@@ -124,6 +139,9 @@ def main(argv=None):
                          "it resolves to, and exit (launches nothing)")
     ap.add_argument("--build", metavar="KEY",
                     help="run this machine's build_command here (builds its games or emulator), and exit")
+    ap.add_argument("--update-all", action="store_true",
+                    help="pull every repository the machines use and build what's missing "
+                         "(must come first; --update-all --help lists its options)")
     ap.add_argument("--describe", metavar="KEY", help=argparse.SUPPRESS)   # bin/retro's shell form
     ap.add_argument("--keys", action="store_true", help=argparse.SUPPRESS)  # bin/retro: every key
     a = ap.parse_args(argv)

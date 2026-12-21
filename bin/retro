@@ -12,6 +12,9 @@
 #   retro restart [MACHINE...] stop, then start
 #   retro check   [MACHINE...] test that every part is installed
 #   retro build   MACHINE...   build its games / emulator (its descriptor's build_command)
+#   retro update  [--dry-run] [--force] [--only a8,c64] [--install-app] [-j N]
+#                              pull every repo the machines use (only on its default
+#                              branch, clean) and build what's missing (= retro-update-all)
 #   retro urls    [MACHINE...] the addresses to connect to, and which answer
 #   retro status               what's running
 #
@@ -341,8 +344,9 @@ here() {  # here MACHINE [start|stop|restart|check|urls|status|devbench]
 cmd=${1:-status}; shift 2>/dev/null
 case $cmd in
     here) here "$@"; exit $? ;;
-    help|-h|--help) sed -n '3,28p' $0 | sed 's/^# \{0,1\}//'; exit 0 ;;
+    help|-h|--help) sed -n '3,30p' $0 | sed 's/^# \{0,1\}//'; exit 0 ;;
     machines) print -l $MACHINES; exit 0 ;;
+    update|update-all) exec ${0:A:h}/retro-update-all "$@" ;;
 esac
 for m in $DESCRIBED; do      # functions for the described machines
     TITLE[$m]=$m
@@ -373,5 +377,5 @@ case $cmd in
         (( $#what )) || { say "usage: ${0:t} build MACHINE..."; exit 2 }
         for w in $what; do head1 "${TITLE[$w]}: building"; launcher --build $w || exit $?; done ;;
     status) status ;;
-    *) sed -n '3,28p' $0 | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '3,30p' $0 | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

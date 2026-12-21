@@ -81,6 +81,30 @@ part is installed, starts the emulator and its devbench, and lists the
 addresses to connect to. `retro-start-all` and `retro-stop-all` do every
 machine. See [Start-here scripts](docs/start-here.md).
 
+## Bringing every machine up to date
+
+One command pulls every repository the machines use and builds whatever is
+missing:
+
+```sh
+bin/retro-update-all --dry-run      # what it would pull and build; changes nothing
+bin/retro-update-all                # pull, then build only what is missing
+bin/retro-update-all --force --only a8,lynx   # rebuild these two whatever their state
+retro update --install-app          # the same; also reinstall the Mac app if the launcher moved
+```
+
+The repositories come from the system descriptors (every path a machine names,
+walked up to its git checkout inside the projects folder), so a new descriptor
+is picked up on its own. A repository is pulled (`git pull --ff-only` and its
+submodules) only when it is on its default branch with no uncommitted changes
+and hasn't diverged; otherwise it is left exactly as it is, the reason is
+printed, and its machine is built from what is checked out. Nothing is ever
+stashed, reset or switched. Each build logs to
+`<settings folder>/logs/<machine>-update.log`, a failed build doesn't stop the
+others, and the run ends with a table (machine, repositories, pull, build,
+time) and exit status 1 if anything failed. Details in
+[Start-here scripts](docs/start-here.md#bringing-everything-up-to-date).
+
 ## Controls
 
 | Key | Mouse | Gamepad | Does |
@@ -108,7 +132,7 @@ machine. See [Start-here scripts](docs/start-here.md).
 | [ADR 0001: system descriptors](docs/adr/0001-system-descriptors.md) | Why machines are TOML descriptors, where they're found, how they override each other |
 | [The machines](docs/machines.md) | What each machine boots, how the selector boot is chosen, one-time setup, fullscreen |
 | [How it works](docs/how-it-works.md) | Modules, the launch lifecycle, process detection, window switching on each OS |
-| [Start-here scripts](docs/start-here.md) | `devbench-<machine>`: check, start and connect to one machine's devbench; `retro-start-all`, `retro-stop-all` |
+| [Start-here scripts](docs/start-here.md) | `devbench-<machine>`: check, start and connect to one machine's devbench; `retro-start-all`, `retro-stop-all`; `retro-update-all` pulls and builds everything |
 | [Building and packaging](docs/building.md) | Running from source, stand-alone apps, the icon and doc screenshots |
 | [Troubleshooting](docs/troubleshooting.md) | MISSING and FAILED cards, windows that don't come forward, per-OS notes |
 
