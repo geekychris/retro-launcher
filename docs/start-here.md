@@ -15,6 +15,7 @@ for f in ~/code/claude_world/retro-launcher/bin/*; do ln -sfn "$f" ~/bin/; done
 | `devbench-amigaos4` | AmigaOS 4.1: QEMU sam460ex and its AmigaDevBench on :3000 |
 | `devbench-atari` | Atari ST: Hatari with its agent API on :7777, on the ST games drive |
 | `devbench-3do` | 3DO: the 3DO DevBench on :3330 and the arcade disc |
+| `devbench-spectrum`, `-a8`, `-c64`, `-lynx` | ZX Spectrum (:3580), Atari 8-bit (:3680), C64 (:3664), Lynx (:3690): the DevBench and the game selector, from the machine's system descriptor. `devbench-c64 devbench` starts only the DevBench |
 | `retro-start-all` | Docker, every machine, its devbench, and the Retro Launcher menu |
 | `retro-stop-all` | Stops them all again (Docker keeps running) |
 | `retro` | What they all call: see `retro help` |

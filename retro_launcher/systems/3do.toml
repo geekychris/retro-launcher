@@ -1,0 +1,37 @@
+# 3DO: the Opera core through 3do_dev's tdo runner, booting the Arcade disc.
+key = "3do"
+order = 40
+enabled = true
+title = "3DO"
+subtitle = "ARM60  ·  Opera core  ·  tdo"
+accent = "#ffd23f"
+selector_label = "Arcade disc (every game)"
+plain_label = "Single disc: {game}"
+emulator_fullscreen = false
+boot_to_selector = "default"
+cwd = "{root}"
+selector_command = "{tdo} --bios {bios} run --scale {scale} ?fullscreen:--fullscreen {arcade}"
+plain_command = "{tdo} --bios {bios} run --scale {scale} ?fullscreen:--fullscreen {game}"
+prepare_selector = []
+prepare_plain = []
+process_match = "{tdo} --bios"
+
+[paths]
+root = "{projects}/3do_dev"
+tdo = { default = "{root}/.venv/bin/tdo", windows = "{root}/.venv/Scripts/tdo.exe" }
+bios = "panafz10.bin"
+scale = "3"
+arcade = "{root}/projects/arcade/build/arcade.iso"
+game = "{root}/projects/planet_chomp/build/planet_chomp.iso"
+
+[env]
+
+[env_fullscreen]
+
+[workbench]
+url = "http://localhost:3330/"
+start = "{tdo} devbench --port 3330"
+links = [
+    "3DO DevBench web UI|open|http://localhost:3330/",
+    "MCP server for Claude (stdio)|copy|{tdo} mcp",
+]

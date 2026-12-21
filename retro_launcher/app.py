@@ -26,7 +26,6 @@ from .procs import (Launch, UrlWatcher, Watcher, copy_text, descendants, focus_p
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
-ART_DIRS = {"amiga68k": "amiga68k", "amigaos4": "amigaos4", "atari": "atari", "3do": "3do"}
 
 INK = (236, 240, 248)
 DIM = (150, 160, 182)
@@ -222,7 +221,7 @@ class Settings:
                       help="Show each machine's developer workbenches on the menu (P toggles it)"),
                 Field("Projects folder", lambda: g.get("projects", ""),
                       lambda v: g.__setitem__("projects", v), "text",
-                      help="{projects}: the folder holding amiga_mcp, atari_st_games, 3do_dev ...",
+                      help="{projects}: the folder holding amiga_mcp, 3do_dev, c64_dev ...; its retro-launcher.toml files add machines (read at start)",
                       check=lambda v: os.path.isdir(os.path.expanduser(v))),
                 Field("Open config file in editor", None, None, "action",
                       help=cfg.path),
@@ -320,7 +319,11 @@ class Settings:
             if key == "general":
                 self.cfg.reset()
             else:
-                self.cfg.data["platforms"][key] = cfgmod.defaults()["platforms"][key]
+                base = self.cfg.default_platform(key)
+                if base is None:
+                    self.message = "A machine of your own has no defaults"
+                    return
+                self.cfg.data["platforms"][key] = base
             self.cfg.save()
             self.app.refresh_watcher()
             self.message = "Reset to defaults"
@@ -566,6 +569,59 @@ class Settings:
         screen.set_clip(clip)
 
 
+def systems_report(cfg):
+    """Lines for the Systems view: every descriptor found, where from, and
+    what is wrong with it."""
+    lines = []
+    problems = cfg.problems
+    if problems:
+        lines.append("BROKEN (not loaded):")
+        for s in problems:
+            lines.append("  ✗ %s  [%s] %s" % (s.key, s.origin, cfgmod.systems.short(s.path)))
+            for e in s.errors:
+                lines.append("      " + e)
+        lines.append("")
+    for k in cfg.keys():
+        s = cfg.systems.get(k)
+        title = cfg.platform(k).get("title", k)
+        missing = [n for n, _, ok in cfg.check_paths(k) if ok is False]
+        mark_ = "!" if missing or (s and s.warnings) else "✓"
+        where = s.describe() if s else "your config.toml"
+        lines.append("%s %-10s %-22s %s" % (mark_, k, title[:22], where))
+        if missing:
+            lines.append("      missing paths: " + ", ".join(missing))
+        for w in (s.warnings if s else []):
+            lines.append("      " + w)
+    lines += ["", "Descriptors: built-in, then %s, then <projects>/*/%s"
+              % (cfgmod.systems.short(cfgmod.systems.user_dir()), cfgmod.systems.PROJECT_FILE)]
+    return lines
+
+
+def title_card(fonts, p, size=(800, 600)):
+    """Card art for a machine without any: its name on a striped panel in its accent."""
+    W, H = size
+    acc = hexcolor(p.get("accent"))
+    s = pygame.Surface(size)
+    s.fill(mix((8, 10, 18), acc, 0.18))
+    for i in range(6):          # diagonal stripes in the accent, fading out
+        pts = [(W * 0.55 + i * 48, H), (W * 0.55 + i * 48 + 34, H), (W + i * 48 + 34, H * 0.35),
+               (W + i * 48, H * 0.35)]
+        pygame.draw.polygon(s, mix((8, 10, 18), acc, 0.75 - i * 0.1), pts)
+    for y in range(0, H, 4):    # scanlines
+        pygame.draw.line(s, mix((8, 10, 18), acc, 0.08), (0, y), (W, y))
+    title = str(p.get("title", "")).upper()
+    f = fit_font(fonts, "bold", 96, title, W - 120)
+    t = f.render(title, True, INK)
+    s.blit(t, (60, H * 0.36 - t.get_height() / 2))
+    pygame.draw.rect(s, acc, (60, int(H * 0.36 + t.get_height() / 2 + 10), 140, 8))
+    sub = str(p.get("subtitle", ""))
+    if sub:
+        g = fit_font(fonts, "body", 34, sub, W - 120)
+        st = g.render(sub, True, DIM)
+        s.blit(st, (60, int(H * 0.36 + t.get_height() / 2 + 34)))
+    return s
+
+
 def cfgmod_quote(s):
     return s if s and all(c not in s for c in " \"'") else '"%s"' % s
 
@@ -676,9 +732,10 @@ class App:
     def load_art(self):
         art = {}
         for k in self.cfg.keys():
-            folder = self.cfg.platform(k).get("artwork") or os.path.join(ASSETS, ART_DIRS.get(k, k))
-            files = sorted(glob.glob(os.path.join(os.path.expanduser(folder), "*.png")) +
-                           glob.glob(os.path.join(os.path.expanduser(folder), "*.jpg")))
+            own = self.cfg.platform(k).get("artwork")
+            folder = self.cfg.expand(k, own) if own else os.path.join(ASSETS, k)
+            files = sorted(glob.glob(os.path.join(folder, "*.png")) +
+                           glob.glob(os.path.join(folder, "*.jpg")))
             imgs = []
             for f in files:
                 try:
@@ -686,9 +743,7 @@ class App:
                 except pygame.error:
                     pass
             if not imgs:
-                s = pygame.Surface((640, 480))
-                s.fill(mix((10, 12, 20), hexcolor(self.cfg.platform(k).get("accent")), 0.3))
-                imgs = [s]
+                imgs = [title_card(self.fonts, self.cfg.platform(k))]
             art[k] = imgs
         return art
 
@@ -970,7 +1025,7 @@ class App:
             self.move(-1)
         elif k in (pygame.K_RIGHT, pygame.K_d, pygame.K_DOWN, pygame.K_TAB):
             self.move(1)
-        elif k in (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5, pygame.K_6):
+        elif pygame.K_1 <= k <= pygame.K_9:
             n = k - pygame.K_1
             if n < len(self.visible_keys()):
                 self.sel = n
@@ -991,6 +1046,11 @@ class App:
             self.log_view = ("Log: " + ln.log_path, lines)
         elif k == pygame.K_p:
             self.toggle_engineer()
+        elif k == pygame.K_v:
+            if self.engineer:
+                self.log_view = ("Systems: where each machine comes from", systems_report(self.cfg))
+            else:
+                self.say("Press P for Power Engineer mode first")
         elif k == pygame.K_o and key:
             if self.engineer:
                 self.open_workbench(key)
@@ -1148,14 +1208,14 @@ class App:
         self.screen.blit(title, (pad, pad))
         sub = F.get("body", int(24 * u)).render(
             "POWER ENGINEER  —  each machine with its developer workbench" if self.engineer else
-            "Amiga · AmigaOS 4 · Atari · 3DO  —  pick a machine and boot it", True, acc if self.engineer else DIM)
+            "%d machines  —  pick one and boot it" % len(keys), True, acc if self.engineer else DIM)
         self.screen.blit(sub, (pad + 4, pad + title.get_height()))
         clock = F.get("bold", int(34 * u)).render(time.strftime("%H:%M"), True, DIM)
         self.screen.blit(clock, (W - pad - clock.get_width(), pad + int(10 * u)))
 
         # cards
         n = len(keys)
-        cols = n if W / H > 1.25 or n <= 2 else 2
+        cols = (n if n <= 5 else math.ceil(n / 2)) if W / H > 1.25 or n <= 2 else 2
         rows = math.ceil(n / cols)
         gap = int(34 * u)
         area_top = int(H * 0.20)
@@ -1197,6 +1257,7 @@ class App:
             btns[0] = ("ENTER", "Switch to it", pygame.K_RETURN)
         if self.engineer:
             btns.insert(1, ("O", "Workbench", pygame.K_o))
+            btns.insert(len(btns) - 1, ("V", "Systems", pygame.K_v))
             btns = [b for b in btns if b[2] != pygame.K_f]      # room for it: F still works
         bf = F.get("bold", int(20 * u))
         lf = F.get("body", int(22 * u))

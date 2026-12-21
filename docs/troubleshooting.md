@@ -19,8 +19,20 @@ which makes a wrong `{projects}` or a typo easy to spot. Values without a
 slash, such as `xdftool` or `ste`, aren't checked as files. A bare program
 name gets ✓ when it's on `PATH`.
 
-If all four machines are MISSING, **General → Projects folder** probably
+If every machine is MISSING, **General → Projects folder** probably
 doesn't point at the folder holding the sister projects.
+
+## A machine is missing from the menu, or isn't what its descriptor says
+
+Press **P** (Power Engineer mode), then **V**: the Systems view lists every
+system descriptor the launcher found, the files each machine came from in
+override order, the paths that don't exist, and, under BROKEN, any
+descriptor that was skipped and why (it doesn't parse, a field has the wrong
+type, a required one is missing). `./run.sh --systems` prints the same with
+the commands each machine resolves to. A project's `retro-launcher.toml` is
+only found directly under the projects folder, and the projects folder is
+read when the launcher starts. A value in your `config.toml` beats every
+descriptor: **Reset this machine to defaults** clears it.
 
 ## A card says FAILED
 

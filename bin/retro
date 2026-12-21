@@ -3,9 +3,10 @@
 # retro - start, stop and check the retro machines, their developer workbenches
 # (devbenches) and the Retro Launcher menu. macOS, zsh.
 #
-#   retro here MACHINE [start|stop|restart|check|urls]
+#   retro here MACHINE [start|stop|restart|check|urls|devbench]
 #                              start here: check the parts, start the machine and
-#                              its devbench, list the addresses (the default)
+#                              its devbench, list the addresses (the default);
+#                              devbench: start only the devbench
 #   retro up      [MACHINE...] start (everything by default; running ones are left alone)
 #   retro down    [MACHINE...] stop (everything but Docker by default)
 #   retro restart [MACHINE...] stop, then start
@@ -13,7 +14,9 @@
 #   retro urls    [MACHINE...] the addresses to connect to, and which answer
 #   retro status               what's running
 #
-# MACHINE: amiga68k (68k), amigaos4 (os4), atari, 3do, launcher, docker
+# MACHINE: amiga68k (68k), amigaos4 (os4), atari, 3do, launcher, docker, and every
+# other machine the launcher has a system descriptor for (spectrum, a8, c64, lynx, ...:
+# `retro machines` lists them); those are driven from their descriptors.
 # The devbench-<machine> scripts next to this one are `retro here <machine>`;
 # retro-start-all and retro-stop-all are `retro up` and `retro down`.
 #
@@ -35,6 +38,14 @@ TDO=$P/3do_dev
 LOGS=$HOME/retro/logs
 RDCTL="/Applications/Rancher Desktop.app/Contents/Resources/resources/darwin/bin/rdctl"
 MACHINES=(amiga68k amigaos4 atari 3do)
+LAUNCHER=${0:A:h:h}
+LPY=$LAUNCHER/.venv/bin/python; [[ -x $LPY ]] || LPY=python3
+# launcher RETRO-LAUNCHER-ARGS...: the launcher's own command line (descriptors, config)
+launcher() { PYTHONPATH=$LAUNCHER${PYTHONPATH:+:$PYTHONPATH} $LPY -m retro_launcher "$@" }
+# every machine with a descriptor that this script has no functions of its own for
+DESCRIBED=(${(z)"$(launcher --keys 2>/dev/null)"})
+DESCRIBED=(${DESCRIBED:|MACHINES})
+MACHINES+=($DESCRIBED)
 mkdir -p $LOGS
 
 if [[ -t 1 ]]; then B=$'\e[1m' G=$'\e[32m' R=$'\e[31m' Y=$'\e[33m' D=$'\e[2m' C=$'\e[36m' N=$'\e[0m'
@@ -69,7 +80,8 @@ machine() {  # normalise a machine name
         3do|tdo)                    print 3do ;;
         launcher|menu)              print launcher ;;
         docker|rancher)             print docker ;;
-        *) say "unknown machine: $1 (amiga68k amigaos4 atari 3do launcher docker)" >&2; return 1 ;;
+        *) if (( ${DESCRIBED[(Ie)$1]} )); then print $1
+           else say "unknown machine: $1 (amiga68k amigaos4 atari 3do $DESCRIBED launcher docker)" >&2; return 1; fi ;;
     esac
 }
 
@@ -210,6 +222,48 @@ urls_3do() {
     addr "GDB (ARM)"           127.0.0.1:2330            "cd $TDO && ./3do gdb <game> --attach"
 }
 
+# ---------------------------------------------------------------- described machines
+# Machines known only by their system descriptor (Retro Launcher's systems/*.toml, your
+# ~/.config/retro-launcher/systems or a project's retro-launcher.toml): the launcher
+# prints one as shell variables (R_TITLE, R_SELECTOR, R_WB_START, ...; see --describe).
+
+described() { local d; d=$(launcher --describe $1) || return 1; eval "$d" }
+check_described() {
+    described $1 || { bad "no descriptor for $1"; return }
+    local m; for m in $R_MISSING; do bad "missing: ${m%%=*} → ${m#*=}"; done
+    (( $#R_MISSING )) || ok "every path in the descriptor exists"
+    if [[ -n $R_WB_URL ]]; then
+        if answers $R_WB_URL; then ok "devbench answering at $R_WB_URL"
+        else local hp=${${R_WB_URL#*://}%%/*}; listens $hp && bad "port ${hp##*:} is taken by something else" || ok "port ${hp##*:} free"; fi
+    fi
+}
+devbench_described() {
+    described $1 || return 1
+    (( $#R_WB_START )) || { ok "$R_TITLE: no devbench of its own"; return }
+    if answers $R_WB_URL; then ok "$R_TITLE: devbench already running"; return; fi
+    detach ${R_CWD:-$HOME} $LOGS/$1-devbench.log $R_WB_START
+    wait_for $R_WB_URL 40 "$R_TITLE: devbench"
+}
+up_described() {
+    devbench_described $1 || return
+    if [[ -n $R_MATCH ]] && pgrep -f -- "$R_MATCH" >/dev/null; then ok "$R_TITLE: already running"; return; fi
+    (( $#R_SELECTOR )) || { bad "$R_TITLE: no selector command"; return }
+    detach ${R_CWD:-$HOME} $LOGS/$1.log $R_SELECTOR
+    sleep 3; [[ -z $R_MATCH ]] || pgrep -f -- "$R_MATCH" >/dev/null && ok "$R_TITLE: started" \
+        || warn "$R_TITLE: not seen running yet (see $LOGS/$1.log)"
+}
+down_described() {
+    described $1 || return
+    [[ -n $R_MATCH ]] && pkill -f -- "$R_MATCH"
+    [[ -n $R_WB_MATCH ]] && pkill -f -- "$R_WB_MATCH"
+    say "  · $R_TITLE stopped"
+}
+urls_described() {
+    described $1 || return
+    local i
+    for (( i = 1; i < $#R_LINKS; i += 2 )); do addr "${R_LINKS[i]}" "${R_LINKS[i+1]}"; done
+}
+
 # ---------------------------------------------------------------- the menu
 
 check_launcher() {
@@ -241,11 +295,21 @@ status() {
     row "AmigaOS 4.1"   "$(st 'pgrep -f qemu-system-ppc')"             "devbench $(st 'answers http://127.0.0.1:3000/api/status') http://localhost:3000"
     row "Atari ST"      "$(st 'pgrep -f Hatari.app/Contents/MacOS')"   "agent    $(st 'answers http://127.0.0.1:7777/') http://localhost:7777"
     row "3DO"           "$(st 'pgrep -f "tdo --bios .* run"')"         "devbench $(st 'answers http://127.0.0.1:3330/') http://localhost:3330"
+    local m; for m in $DESCRIBED; do
+        described $m || continue
+        row "${R_TITLE%% · *}" "$(st 'pgrep -f -- "$R_MATCH"')" \
+            "devbench $(st 'answers $R_WB_URL') ${R_WB_URL%/}"
+    done
     row "Retro Launcher" "$(st 'pgrep -f "Retro Launcher.app"')"       "the menu"
 }
 
-here() {  # here MACHINE [start|stop|restart|check|urls|status]
+here() {  # here MACHINE [start|stop|restart|check|urls|status|devbench]
     local m; m=$(machine $1) || return 2
+    if (( ${DESCRIBED[(Ie)$m]} )); then
+        described $m || return 2
+        TITLE[$m]=$R_TITLE
+        for f in check up down urls devbench; do functions[${f}_$m]="${f}_described $m"; done
+    fi
     case ${2:-start} in
         start)
             head1 "${TITLE[$m]}: checking the parts"
@@ -265,6 +329,8 @@ here() {  # here MACHINE [start|stop|restart|check|urls|status]
         restart) down_$m; sleep 2; up_$m; head1 "connect to"; urls_$m ;;
         check)   FAILS=0; head1 "${TITLE[$m]}: checking the parts"; check_$m; return $(( FAILS > 0 )) ;;
         urls)    head1 "${TITLE[$m]}"; urls_$m ;;
+        devbench) (( $+functions[devbench_$m] )) || { say "${TITLE[$m]}: its devbench comes with \`start\`"; return 2 }
+                 head1 "${TITLE[$m]}: starting the devbench"; devbench_$m; head1 "connect to"; urls_$m ;;
         status)  status ;;
         *) say "usage: ${0:t} [start|stop|restart|check|urls|status]"; return 2 ;;
     esac
@@ -273,8 +339,13 @@ here() {  # here MACHINE [start|stop|restart|check|urls|status]
 cmd=${1:-status}; shift 2>/dev/null
 case $cmd in
     here) here "$@"; exit $? ;;
-    help|-h|--help) sed -n '3,24p' $0 | sed 's/^# \{0,1\}//'; exit 0 ;;
+    help|-h|--help) sed -n '3,27p' $0 | sed 's/^# \{0,1\}//'; exit 0 ;;
+    machines) print -l $MACHINES; exit 0 ;;
 esac
+for m in $DESCRIBED; do      # functions for the described machines
+    TITLE[$m]=$m
+    for f in check up down urls devbench; do functions[${f}_$m]="${f}_described $m"; done
+done
 what=()
 for a in "$@"; do what+=($(machine $a)) || exit 2; done
 case $cmd in
@@ -297,5 +368,5 @@ case $cmd in
         (( $#what )) || what=($MACHINES)
         for w in $what; do head1 "${TITLE[$w]}"; urls_$w; done ;;
     status) status ;;
-    *) sed -n '3,24p' $0 | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '3,27p' $0 | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

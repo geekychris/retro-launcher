@@ -156,6 +156,10 @@ or **STARTING**). Under the cards, a panel lists the selected machine's tools:
 | AmigaOS 4.1 | The AmigaDevBench web UI and MCP endpoint (`localhost:3000`), and the QEMU monitor (`nc 127.0.0.1 2348`) |
 | Atari ST | Hatari's debugger GUI (`tools/agent/hatari_gui.py`) and the Hatari agent API (`localhost:7777`) |
 | 3DO | The 3DO DevBench web UI (`localhost:3330`) and its MCP server (`tdo mcp`) |
+| ZX Spectrum | The DevBench web UI and its arcade (`127.0.0.1:3580`), MCP over HTTP (`/mcp`) and stdio (`zxdev-mcp`) |
+| Atari 8-bit | The same for a8dev (`127.0.0.1:3680`, `a8dev-mcp`) |
+| Commodore 64 | The same for c64_dev (`127.0.0.1:3664`, `c64dev-mcp`) |
+| Atari Lynx | The same for lynxdev (`127.0.0.1:3690`, `lynxdev-mcp`) |
 
 Each row is tagged with what clicking it does: **OPEN** opens it in your
 browser, **COPY** puts it on the clipboard (for an MCP address or a shell
@@ -169,6 +173,11 @@ once it answers: an Amiga devbench comes up with its emulator
 **WORKBENCH STARTING** until then, and **L** shows the workbench's log below
 the machine's. What each machine lists, and how it starts, is in its
 `[workbench]` settings (see [Configuration](configuration.md#platformskeyworkbench)).
+
+**V** opens the **Systems view**: every system descriptor the launcher found
+(built in, yours in `~/.config/retro-launcher/systems/`, and each project's
+`retro-launcher.toml`), which files each machine came from, the paths that
+don't exist, and any descriptor that was skipped as broken, with the reason.
 
 ![Power Engineer mode on AmigaOS 4.1](images/engineer-amigaos4.png)
 
@@ -240,7 +249,7 @@ After you save a path, its ✓ / ✗ shows whether the new value exists.
 
 | Key | Mouse | Gamepad | Does |
 |---|---|---|---|
-| ← → (A/D, Tab), 1–6 | wheel, click a card | d-pad / left stick | choose a machine |
+| ← → (A/D, Tab), 1–9 | wheel, click a card | d-pad / left stick | choose a machine |
 | Enter / Space | click the selected card, double-click any card | A | launch, or switch to a running machine |
 | Shift+Enter (or Alt+Enter) | | | launch in the other boot mode, once |
 | B | click the boot line | X | toggle game selector ↔ plain boot |

@@ -1,0 +1,39 @@
+# Atari ST / STE / Falcon: Hatari (the agent-API fork), booting C:\LAUNCHER.PRG.
+key = "atari"
+order = 30
+enabled = true
+title = "Atari ST · Falcon"
+subtitle = "68000 / 68030 / 68060  ·  EmuTOS  ·  Hatari"
+accent = "#ff4f6d"
+selector_label = "ST Launcher (switches ST / Falcon)"
+plain_label = "GEM desktop (C: = games drive)"
+emulator_fullscreen = false
+boot_to_selector = "default"
+cwd = ""
+selector_command = "{python} {atari_root}/st_launcher/make_drive.py --no-build --run --machine {machine} ?fullscreen:--hatari-arg=--fullscreen"
+plain_command = "{hatari} --agent-port 7777 --agent-rom-dir {hatari_root}/roms --tos {tos} --confirm-quit off --machine ste --memsize 4 --monitor rgb --dsp none --ttram 0 --natfeats on --harddrive {drive} ?fullscreen:--fullscreen"
+prepare_selector = []
+prepare_plain = []
+process_match = "{hatari}"
+
+[paths]
+atari_root = "{projects}/atari_st_games"
+hatari_root = "{projects}/hatari_augmented"
+hatari = { mac = "{hatari_root}/build/src/Hatari.app/Contents/MacOS/Hatari", windows = "{hatari_root}/build/src/hatari.exe", linux = "{hatari_root}/build/src/hatari" }
+tos = "{hatari_root}/roms/emutos/emutos-1024k-1.4/etos1024k.img"
+drive = "{atari_root}/st_launcher/build/drive"
+machine = "ste"
+gui_python = "{python}"
+
+[env]
+HATARI = "{hatari}"
+
+[env_fullscreen]
+
+[workbench]
+url = "http://localhost:7777/"
+start = ""
+links = [
+    "Hatari debugger GUI|run|{gui_python} {hatari_root}/tools/agent/hatari_gui.py",
+    "Agent API (JSON)|open|http://localhost:7777/",
+]

@@ -28,8 +28,10 @@ opens it.
 
 ## How the file and the defaults combine
 
-The launcher starts from built-in defaults (`retro_launcher/config.py`,
-`defaults()`) and lays the file over them:
+The launcher starts from the machines' system descriptors (built in, in
+`~/.config/retro-launcher/systems/`, and each project's `retro-launcher.toml`;
+see the README's [Writing a system descriptor](../README.md#writing-a-system-descriptor))
+and lays the file over them:
 
 * Tables merge key by key, so a file that sets only
   `[platforms.atari.paths] machine = "falcon"` keeps every other default.
@@ -38,10 +40,15 @@ The launcher starts from built-in defaults (`retro_launcher/config.py`,
 * A table under `[platforms]` with a new name adds a machine (see
   [Adding a machine](#adding-a-machine)).
 
-Saving from the settings screen rewrites the whole file, with the standard
-comments, so comments you added by hand don't survive it. **Reset everything
-to defaults** (General) and **Reset this machine to defaults** (a machine's
-tab) put the defaults back.
+Saving from the settings screen rewrites the file with the standard
+comments, so comments you added by hand don't survive it. It writes all of
+`[general]`, but under `[platforms]` only what differs from the descriptors:
+a machine you haven't changed isn't in the file at all, so when its
+descriptor changes (a project updates its `retro-launcher.toml`, say) the
+change takes effect. A file written by an older version, with every machine
+in full, still works and shrinks to your changes the next time it's saved.
+**Reset everything to defaults** (General) and **Reset this machine to
+defaults** (a machine's tab) put the descriptors' values back.
 
 A file that doesn't parse doesn't stop the launcher. It starts with the
 defaults, and the settings screen shows the error.
@@ -265,6 +272,13 @@ it in `[platforms.atari.paths]` to a Python with Tk, such as Homebrew's
 
 ## Adding a machine
 
+The better way is a system descriptor: a TOML file in
+`~/.config/retro-launcher/systems/`, or `retro-launcher.toml` at the root of
+the project in your projects folder (see the README's
+[Writing a system descriptor](../README.md#writing-a-system-descriptor)).
+It is checked and listed in the Systems view, and it can travel with the
+project. A table in `config.toml` still works too.
+
 Add a table under `[platforms]` with a new key. Anything you leave out has
 no default, so set at least the title, the commands and the match:
 
@@ -295,9 +309,9 @@ menu_disk = "~/c64/menu.d64"
 [platforms.c64.env_fullscreen]
 ```
 
-The menu shares its width between the cards, and the number keys 1–6 select
-the first six. Without `artwork`, a card shows a plain panel in its accent
-colour.
+The menu shares its width between the cards (two rows from six machines on),
+and the number keys 1–9 select the first nine. Without `artwork` or built-in
+art, a card shows a title card drawn in its accent colour.
 
 ## Checking a configuration
 

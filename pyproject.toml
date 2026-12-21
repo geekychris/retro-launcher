@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "retro-launcher"
 version = "1.0.0"
-description = "Full-screen launcher for the Amiga 68k, AmigaOS 4, Atari ST/Falcon and 3DO emulators"
+description = "Full-screen launcher for retro machine emulators: Amiga, AmigaOS 4, Atari ST, 3DO, ZX Spectrum, Atari 8-bit, C64, Lynx, and any machine a TOML descriptor adds"
 license = { text = "MIT" }
 requires-python = ">=3.9"
 dependencies = ["pygame-ce>=2.4", "tomli>=1.1; python_version < '3.11'"]
@@ -17,4 +17,4 @@ retro-launcher = "retro_launcher.__main__:main"
 packages = ["retro_launcher"]
 
 [tool.setuptools.package-data]
-retro_launcher = ["assets/*.png", "assets/*.ico", "assets/*.icns", "assets/*/*.png"]
+retro_launcher = ["assets/*.png", "assets/*.ico", "assets/*.icns", "assets/*/*.png", "systems/*.toml"]

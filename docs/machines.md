@@ -7,6 +7,7 @@ a plain boot, and what has to be in place for it to work.
 * [AmigaOS 4.1 (PowerPC)](#amigaos-41-powerpc)
 * [Atari ST / STE / Falcon](#atari-st--ste--falcon)
 * [3DO](#3do)
+* [ZX Spectrum, Atari 8-bit, Commodore 64 and Atari Lynx](#zx-spectrum-atari-8-bit-commodore-64-and-atari-lynx)
 * [Fullscreen per emulator](#fullscreen-per-emulator)
 
 The two Amigas use the same switch. Their startup script starts the game
@@ -187,6 +188,26 @@ default. The card's boot line shows the disc's file name.
 | `game` | `{root}/projects/planet_chomp/build/planet_chomp.iso` |
 
 **One-time setup:** `./3do build arcade` in `3do_dev` builds the Arcade disc.
+
+## ZX Spectrum, Atari 8-bit, Commodore 64 and Atari Lynx
+
+Four kits in the same style: each repository has its emulator (built
+locally, with a harness patch), a command (`zx`, `a8`, `c64`, `lynx`) that
+runs it, a DevBench web UI with an arcade page and an MCP server, and a
+`retro-launcher.toml` that describes it to the launcher. Each runs a
+different command for each mode.
+
+| Machine | Selector boot | Plain boot | Needs |
+|---|---|---|---|
+| ZX Spectrum (`spectrum_dev`) | `zx arcade --no-build`: the arcade SD card on the Next, NextZXOS and a menu of every game | `zx run`: 48K BASIC | `zx arcade` once to build the card (Docker toolchain) |
+| Atari 8-bit (`a8dev`) | `a8 arcade --no-build`: the arcade disk's menu on a 130XE | `a8 run` | `scripts/build-emulator.sh`, then `a8 arcade` once to build the disk; no ROMs (AltirraOS) |
+| Commodore 64 (`c64_dev`) | `c64 run --disk build/arcade/c64dev-arcade-1.d64`: disk 1's menu (the games fill 12 disks; DevBench's /arcade has them all) | `c64 run`: BASIC | `c64 arcade` once to build the disks; no ROMs (built into the core) |
+| Atari Lynx (`lynxdev`) | `scripts/retro-arcade.sh`: `lynx arcade`, a menu in a terminal window, each game in a window | `lynx run`: no cartridge (the Lynx has no BIOS screen) | `scripts/build-emulator.sh`; games build on demand (Docker); no boot ROM (HLE) |
+
+Their DevBenches are on ports 3580, 3680, 3664 and 3690 (web UI on `/`, the
+arcade on `/arcade`, MCP over HTTP on `/mcp`) and start no emulator by
+themselves. A card says MISSING until the emulator and the selector's image
+are built.
 
 ## Fullscreen per emulator
 

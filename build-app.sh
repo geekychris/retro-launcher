@@ -12,7 +12,8 @@ ICON=retro_launcher/assets/icon.png
 [ "$(uname -s)" = Darwin ] && ICON=retro_launcher/assets/icon.icns
 .venv/bin/pyinstaller --noconfirm --clean --windowed --name "$NAME" --icon "$ICON" \
     --osx-bundle-identifier com.geekychris.retrolauncher \
-    --add-data "retro_launcher/assets:retro_launcher/assets" launch.py
+    --add-data "retro_launcher/assets:retro_launcher/assets" \
+    --add-data "retro_launcher/systems:retro_launcher/systems" launch.py
 if [ "${1:-}" = --install ] && [ "$(uname -s)" = Darwin ]; then
     APPS="${RETRO_APPS_DIR:-/Applications/myapps}"
     mkdir -p "$APPS" || exit 1
