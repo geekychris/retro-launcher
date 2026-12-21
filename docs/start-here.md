@@ -18,6 +18,7 @@ for f in ~/code/claude_world/retro-launcher/bin/*; do ln -sfn "$f" ~/bin/; done
 | `devbench-spectrum`, `-a8`, `-c64`, `-lynx` | ZX Spectrum (:3580), Atari 8-bit (:3680), C64 (:3664), Lynx (:3690): the DevBench and the game selector, from the machine's system descriptor. `devbench-c64 devbench` starts only the DevBench |
 | `retro-start-all` | Docker, every machine, its devbench, and the Retro Launcher menu |
 | `retro-stop-all` | Stops them all again (Docker keeps running) |
+| `retro-update-all` | Pulls every machine's repositories and builds what's missing (`retro update`) |
 | `retro` | What they all call: see `retro help` |
 
 ## A machine's script
@@ -75,3 +76,74 @@ shows them as **RUNNING (started elsewhere)**.
 Docker's VM forgets its x86 emulation when it restarts, and the 3DO's
 compilers need it (32-bit x86). The 3DO script and `retro up docker`
 register it again each time.
+
+## Bringing everything up to date
+
+`retro-update-all` (also `retro update`, or `python -m retro_launcher
+--update-all`) pulls every repository the machines use and then builds each
+machine whose build output is missing. It exists because build folders do
+disappear (on 2026-12-11 every `build` folder under `~/code/claude_world` was
+deleted, and several machines silently stopped launching).
+
+```sh
+retro-update-all --dry-run           # print what it would pull and build (no fetch, no changes)
+retro-update-all                     # pull, then build only what is missing
+retro-update-all --force             # rebuild every machine
+retro-update-all --only a8,c64       # just these machines (and their repositories)
+retro-update-all --no-pull           # build only; --no-build: pull only
+retro-update-all -j 2                # two builds at once (default one: some use Docker and every core)
+retro-update-all --install-app       # also ./build-app.sh --install when Retro Launcher itself was pulled
+```
+
+**Which repositories.** Nothing is listed by hand: for each machine it takes
+every path in its system descriptor (`[paths]`, `cwd`, `build_cwd` and the
+words of `build_command`), walks up to the git checkout holding it, and keeps
+those inside the projects folder. A vendored clone (`third_party/...`), a
+submodule or a symlinked build folder counts as the project that holds it, and
+anything outside the projects folder (Homebrew, AmiKit) is left alone. So the
+Atari ST is `atari_st_games` and `hatari_augmented`, and a project's own
+`retro-launcher.toml` (a worktree, say) moves its machine to that checkout.
+Retro Launcher itself is always pulled first.
+
+**When a repository is pulled.** Only when all of these hold; otherwise it is
+left exactly as it is and the summary says why, and its machine is still built
+from what is checked out:
+
+| Condition | Otherwise |
+|---|---|
+| on its default branch (`origin/HEAD`, else main or master) | `skipped (on branch feat/x, not main)` |
+| no uncommitted changes to tracked files (untracked files are fine) | `skipped (uncommitted changes in N files)` |
+| not diverged from `origin/<branch>` | `skipped (diverged: N local and M upstream commits)` |
+
+It fetches first (that only moves remote-tracking refs), so a skipped
+repository also says how many upstream commits it is missing. A pull is
+`git pull --ff-only origin <branch>` then `git submodule update --init
+--recursive`. It follows `origin` even when the branch tracks another remote
+(`hatari_augmented`'s main tracks the original Hatari). Nothing is ever
+stashed, reset, switched or discarded.
+
+**Builds** run one machine after another, with the machine's `build_command`
+(the same code as `retro build`), only when something in its `build_paths` is
+missing, or always with `--force` (the build scripts themselves are mostly
+incremental). Each writes `<settings folder>/logs/<machine>-update.log` (on
+macOS `~/Library/Application Support/RetroLauncher/logs`), and every pull is
+logged to `update-all.log` there. A failed build doesn't stop the rest.
+
+It ends with a table, and exits 1 if a build, a fetch or a pull failed:
+
+```
+Machine     Repository      Pull                                     Build         Time
+----------  --------------  ---------------------------------------  ------------  ----
+atari       atari_st_games  pulled (2 commits)                       not needed    -
+            hatari          pulled (2 commits)
+a8          a8dev           up to date                               ok (--force)  34s
+lynx        lynxdev         skipped (uncommitted changes in 1 file)  ok (--force)  2s
+(launcher)  retro-launcher  up to date
+total 36s
+
+NOT UPDATED (built from what is checked out): lynxdev
+```
+
+When Retro Launcher itself was pulled it suggests `--install-app`, which runs
+`./build-app.sh --install` (into `/Applications/myapps`).
+

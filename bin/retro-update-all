@@ -1,0 +1,12 @@
+#!/bin/zsh
+# SPDX-License-Identifier: MIT
+# retro-update-all [--dry-run] [--force] [--only a8,c64] [-j N] [--install-app] [--no-pull] [--no-build]
+# Bring every machine up to date: pull each repository the system descriptors point into
+# (only on its default branch with no uncommitted changes; otherwise it is left alone and the
+# reason reported), then build each machine whose build output is missing (--force: all).
+# Ends with a table; exit status 1 if anything failed. Same as `retro update`.
+LAUNCHER=${0:A:h:h}
+LPY=$LAUNCHER/.venv/bin/python; [[ -x $LPY ]] || LPY=python3
+export PATH="$HOME/.rd/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:$PATH"
+# exec: the pull may rewrite this very script, which a running shell would trip over
+PYTHONPATH=$LAUNCHER${PYTHONPATH:+:$PYTHONPATH} exec $LPY -m retro_launcher --update-all "$@"
