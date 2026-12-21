@@ -1,0 +1,39 @@
+# AmigaOS 4.1: QEMU sam460ex, booting DH1:launcher.
+key = "amigaos4"
+order = 20
+enabled = true
+title = "AmigaOS 4.1"
+subtitle = "PowerPC  ·  Sam460ex  ·  QEMU"
+accent = "#4fa8ff"
+selector_label = "Game Launcher (DH1:launcher.list)"
+plain_label = "Workbench desktop"
+emulator_fullscreen = false
+boot_to_selector = "default"
+cwd = ""
+selector_command = "{start_script}"
+plain_command = "{start_script}"
+prepare_selector = ["{helper} hdf-flag off {dev_hdf} launcher.skip --xdftool {xdftool}"]
+prepare_plain = ["{helper} hdf-flag on {dev_hdf} launcher.skip --xdftool {xdftool}"]
+process_match = "qemu-system-ppc"
+
+[paths]
+amiga_mcp = "{projects}/amiga_mcp"
+start_script = "{amiga_mcp}/scripts/start-qemu-os4.sh"
+os4_dir = "~/AmigaOS4"
+dev_hdf = "{os4_dir}/amigaos4-dev.hdf"
+xdftool = { which = ["xdftool"] }
+
+[env]
+OS4_DIR = "{os4_dir}"
+
+[env_fullscreen]
+DISPLAY_ARG = { mac = "cocoa,full-screen=on,zoom-to-fit=on,show-cursor=on", windows = "sdl,full-screen=on", linux = "gtk,full-screen=on,zoom-to-fit=on" }
+
+[workbench]
+url = "http://localhost:3000/"
+start = "{amiga_mcp}/scripts/start.sh os4"
+links = [
+    "DevBench web UI|open|http://localhost:3000/",
+    "MCP endpoint for Claude|copy|http://localhost:3000/mcp",
+    "QEMU monitor (HMP)|copy|nc 127.0.0.1 2348",
+]

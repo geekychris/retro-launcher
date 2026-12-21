@@ -24,7 +24,7 @@ import os
 import shutil
 import sys
 
-from . import tomlio
+from . import systems, tomlio
 from .procs import split
 
 APP = "retro-launcher"
@@ -60,30 +60,19 @@ def default_config_path():
     return os.path.join(config_dir(), "config.toml")
 
 
-def _which(name, *candidates):
-    for c in candidates:
-        if c and os.path.exists(os.path.expanduser(c)):
-            return os.path.expanduser(c)
-    return shutil.which(name) or name
-
-
 # Where the sister projects live (one folder holding amiga_mcp,
 # atari_st_games, hatari_augmented and 3do_dev); override with
 # RETRO_PROJECTS or in the config.
 PROJECTS = os.environ.get("RETRO_PROJECTS", "~/code/claude_world")
 
 
-def defaults():
-    if MAC:
-        qemu_display = "cocoa,full-screen=on,zoom-to-fit=on,show-cursor=on"
-        hatari = "{hatari_root}/build/src/Hatari.app/Contents/MacOS/Hatari"
-    elif WINDOWS:
-        qemu_display = "sdl,full-screen=on"
-        hatari = "{hatari_root}/build/src/hatari.exe"
-    else:
-        qemu_display = "gtk,full-screen=on,zoom-to-fit=on"
-        hatari = "{hatari_root}/build/src/hatari"
-    amikit = "/Applications/AmiKit.app/Contents/SharedSupport/prefix/drive_c/AmiKit"
+def defaults(projects=None):
+    """The built-in settings, with one [platforms] table per discovered
+    system descriptor (see systems.py), in their `order`."""
+    return _defaults(systems.discover(projects or PROJECTS)[0])
+
+
+def _defaults(platforms):
     return {
         "general": {
             "fullscreen": True,
@@ -94,153 +83,9 @@ def defaults():
             "projects": PROJECTS,
             "engineer_mode": False,
         },
-        "platforms": {
-            "amiga68k": {
-                "enabled": True,
-                "title": "Classic Amiga",
-                "subtitle": "68k  ·  AmigaOS 3.x  ·  FS-UAE",
-                "accent": "#ff8a3d",
-                "selector_label": "Game Launcher (DH2:Dev)",
-                "plain_label": "Workbench desktop",
-                "emulator_fullscreen": False,
-                "boot_to_selector": "default",
-                "cwd": "",
-                "paths": {
-                    "fsuae": _which("fs-uae", "~/.amiga-devbench/fs-uae",  # amiga_mcp's patched build
-                                    "/opt/homebrew/bin/fs-uae", "/usr/local/bin/fs-uae"),
-                    "fsuae_config": "~/Documents/FS-UAE/Configurations/AmiKit-Debug.fs-uae",
-                    "dev_dir": amikit + "/Dropbox/Dev",
-                    "amiga_mcp": "{projects}/amiga_mcp",
-                },
-                "selector_command": "{fsuae} {fsuae_config} ?fullscreen:--fullscreen=1",
-                "plain_command": "{fsuae} {fsuae_config} ?fullscreen:--fullscreen=1",
-                "prepare_selector": ["{helper} flag off {dev_dir}/launcher.skip"],
-                "prepare_plain": ["{helper} flag on {dev_dir}/launcher.skip"],
-                "env": {},
-                "env_fullscreen": {},
-                "process_match": "{fsuae}",
-                "workbench": {
-                    "url": "http://localhost:3001/",
-                    "start": "{amiga_mcp}/scripts/start.sh 68k",
-                    "links": [
-                        "DevBench web UI|open|http://localhost:3001/",
-                        "MCP endpoint for Claude|copy|http://localhost:3001/mcp",
-                        "FS-UAE debugger (patched build)|open|http://localhost:8765/",
-                    ],
-                },
-            },
-            "amigaos4": {
-                "enabled": True,
-                "title": "AmigaOS 4.1",
-                "subtitle": "PowerPC  ·  Sam460ex  ·  QEMU",
-                "accent": "#4fa8ff",
-                "selector_label": "Game Launcher (DH1:launcher.list)",
-                "plain_label": "Workbench desktop",
-                "emulator_fullscreen": False,
-                "boot_to_selector": "default",
-                "cwd": "",
-                "paths": {
-                    "amiga_mcp": "{projects}/amiga_mcp",
-                    "start_script": "{amiga_mcp}/scripts/start-qemu-os4.sh",
-                    "os4_dir": "~/AmigaOS4",
-                    "dev_hdf": "{os4_dir}/amigaos4-dev.hdf",
-                    "xdftool": _which("xdftool"),
-                },
-                "selector_command": "{start_script}",
-                "plain_command": "{start_script}",
-                "prepare_selector": ["{helper} hdf-flag off {dev_hdf} launcher.skip --xdftool {xdftool}"],
-                "prepare_plain": ["{helper} hdf-flag on {dev_hdf} launcher.skip --xdftool {xdftool}"],
-                "env": {"OS4_DIR": "{os4_dir}"},
-                "env_fullscreen": {"DISPLAY_ARG": qemu_display},
-                "process_match": "qemu-system-ppc",
-                "workbench": {
-                    "url": "http://localhost:3000/",
-                    "start": "{amiga_mcp}/scripts/start.sh os4",
-                    "links": [
-                        "DevBench web UI|open|http://localhost:3000/",
-                        "MCP endpoint for Claude|copy|http://localhost:3000/mcp",
-                        "QEMU monitor (HMP)|copy|nc 127.0.0.1 2348",
-                    ],
-                },
-            },
-            "atari": {
-                "enabled": True,
-                "title": "Atari ST · Falcon",
-                "subtitle": "68000 / 68030 / 68060  ·  EmuTOS  ·  Hatari",
-                "accent": "#ff4f6d",
-                "selector_label": "ST Launcher (switches ST / Falcon)",
-                "plain_label": "GEM desktop (C: = games drive)",
-                "emulator_fullscreen": False,
-                "boot_to_selector": "default",
-                "cwd": "",
-                "paths": {
-                    "atari_root": "{projects}/atari_st_games",
-                    "hatari_root": "{projects}/hatari_augmented",
-                    "hatari": hatari,
-                    "tos": "{hatari_root}/roms/emutos/emutos-1024k-1.4/etos1024k.img",
-                    "drive": "{atari_root}/st_launcher/build/drive",
-                    "machine": "ste",
-                    "gui_python": "{python}",
-                },
-                "selector_command": "{python} {atari_root}/st_launcher/make_drive.py --no-build --run "
-                                    "--machine {machine} ?fullscreen:--hatari-arg=--fullscreen",
-                "plain_command": "{hatari} --agent-port 7777 --agent-rom-dir {hatari_root}/roms "
-                                 "--tos {tos} --confirm-quit off --machine ste --memsize 4 "
-                                 "--monitor rgb --dsp none --ttram 0 --natfeats on "
-                                 "--harddrive {drive} ?fullscreen:--fullscreen",
-                "prepare_selector": [],
-                "prepare_plain": [],
-                "env": {"HATARI": "{hatari}"},
-                "env_fullscreen": {},
-                "process_match": "{hatari}",
-                "workbench": {
-                    "url": "http://localhost:7777/",
-                    "start": "",
-                    "links": [
-                        "Hatari debugger GUI|run|{gui_python} {hatari_root}/tools/agent/hatari_gui.py",
-                        "Agent API (JSON)|open|http://localhost:7777/",
-                    ],
-                },
-            },
-            "3do": {
-                "enabled": True,
-                "title": "3DO",
-                "subtitle": "ARM60  ·  Opera core  ·  tdo",
-                "accent": "#ffd23f",
-                "selector_label": "Arcade disc (every game)",
-                "plain_label": "Single disc: {game}",
-                "emulator_fullscreen": False,
-                "boot_to_selector": "default",
-                "cwd": "{root}",
-                "paths": {
-                    "root": "{projects}/3do_dev",
-                    "tdo": "{root}/.venv/bin/tdo" if not WINDOWS else "{root}/.venv/Scripts/tdo.exe",
-                    "bios": "panafz10.bin",
-                    "scale": "3",
-                    "arcade": "{root}/projects/arcade/build/arcade.iso",
-                    "game": "{root}/projects/planet_chomp/build/planet_chomp.iso",
-                },
-                "selector_command": "{tdo} --bios {bios} run --scale {scale} ?fullscreen:--fullscreen {arcade}",
-                "plain_command": "{tdo} --bios {bios} run --scale {scale} ?fullscreen:--fullscreen {game}",
-                "prepare_selector": [],
-                "prepare_plain": [],
-                "env": {},
-                "env_fullscreen": {},
-                "process_match": "{tdo} --bios",
-                "workbench": {
-                    "url": "http://localhost:3330/",
-                    "start": "{tdo} devbench --port 3330",
-                    "links": [
-                        "3DO DevBench web UI|open|http://localhost:3330/",
-                        "MCP server for Claude (stdio)|copy|{tdo} mcp",
-                    ],
-                },
-            },
-        },
+        "platforms": platforms,
     }
 
-
-ORDER = ["amiga68k", "amigaos4", "atari", "3do"]
 
 COMMENTS = {
     "general": """Retro Launcher settings. Edit here or in the launcher (press C).
@@ -249,13 +94,20 @@ boot_to_selector    default for every platform: boot straight into the
                     platform's own game selector
 while_playing       "background": this menu stays open behind the emulator;
                     "hide": it disappears until the emulator quits
-autostart           a platform key (amiga68k, amigaos4, atari, 3do) to
-                    launch as soon as the launcher opens; "" for none
+autostart           a platform key (amiga68k, amigaos4, atari, 3do,
+                    spectrum, a8, c64, lynx, ...) to launch as soon as
+                    the launcher opens; "" for none
 projects            folder holding amiga_mcp, atari_st_games, ...
-                    ({projects} in the paths below)
+                    ({projects} in the paths below); each project in it
+                    with a retro-launcher.toml adds or changes a machine
 engineer_mode       Power Engineer mode: the menu also shows each machine's
                     developer workbenches (P toggles it)""",
-    "platforms.amiga68k": """Command words: {name} = a [paths] entry, {helper} = python -m
+    "platforms": """Each machine comes from a system descriptor (a built-in one,
+~/.config/retro-launcher/systems/*.toml, or a project's retro-launcher.toml);
+the launcher's settings screen shows where (Power Engineer mode: Systems).
+[platforms.KEY] here holds only what you changed; the rest follows the
+descriptor. A new KEY adds a machine of your own.
+Command words: {name} = a [paths] entry, {helper} = python -m
 retro_launcher.hooks, ?fullscreen:WORD = WORD only when
 emulator_fullscreen is on (?windowed: the opposite).
 boot_to_selector: "default" (follow [general]), "on" or "off".
@@ -279,16 +131,41 @@ def merge(base, over):
     return out
 
 
+def diff(base, cur):
+    """What `cur` changes in `base`: tables key by key, other values whole."""
+    out = {}
+    for k, v in cur.items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            d = diff(base[k], v)
+            if d:
+                out[k] = d
+        elif k not in base or base[k] != v:
+            out[k] = copy.deepcopy(v)
+    return out
+
+
+def _order(p):
+    o = p.get("order", systems.DEFAULT_ORDER)
+    return o if isinstance(o, (int, float)) and not isinstance(o, bool) else systems.DEFAULT_ORDER
+
+
 class Config:
     def __init__(self, path=None):
         self.path = path or default_config_path()
-        self.data = defaults()
         self.error = ""
-        if os.path.exists(self.path):
+        mine = {}
+        exists = os.path.exists(self.path)
+        if exists:
             try:
-                self.data = merge(self.data, tomlio.load(self.path))
+                mine = tomlio.load(self.path)
             except Exception as e:  # a broken file shouldn't stop the launcher
                 self.error = "%s: %s" % (self.path, e)
+        # the projects folder decides which project descriptors are found
+        projects = (mine.get("general") or {}).get("projects") or PROJECTS
+        platforms, self.systems, self.problems = systems.discover(projects)
+        self.base = _defaults(platforms)
+        self.data = merge(self.base, mine)
+        if exists:
             # replaced by while_playing
             if self.general.pop("minimize_on_launch", None) is not None:
                 self.save()
@@ -303,18 +180,28 @@ class Config:
         return self.data["platforms"][key]
 
     def keys(self):
-        ks = [k for k in ORDER if k in self.data["platforms"]]
-        return ks + [k for k in self.data["platforms"] if k not in ks]
+        """Platform keys in menu order: each one's `order`, then as found."""
+        ps = self.data["platforms"]
+        return sorted(ps, key=lambda k: _order(ps[k]))
+
+    def default_platform(self, key):
+        """A copy of the descriptor's settings for `key` (None for a machine of your own)."""
+        p = self.base["platforms"].get(key)
+        return copy.deepcopy(p) if p is not None else None
 
     def save(self):
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         tmp = self.path + ".tmp"
+        # only what differs from the descriptors, so a descriptor that changes
+        # later (a project's retro-launcher.toml, say) still takes effect
+        out = {k: v for k, v in self.data.items() if k != "platforms"}
+        out["platforms"] = diff(self.base["platforms"], self.data["platforms"])
         with open(tmp, "w", encoding="utf-8") as f:
-            f.write(tomlio.dumps(self.data, COMMENTS))
+            f.write(tomlio.dumps(out, COMMENTS))
         os.replace(tmp, self.path)
 
     def reset(self):
-        self.data = defaults()
+        self.data = copy.deepcopy(self.base)
 
     # ---- expansion ----
 

@@ -1,0 +1,7 @@
+#!/bin/zsh
+# SPDX-License-Identifier: MIT
+# devbench-lynx [start|stop|restart|check|urls|status|devbench] - start here for this machine:
+# with no argument it checks the parts its descriptor names, starts its devbench and its
+# game selector, and lists the addresses to connect to; devbench starts only the devbench.
+# The machine comes from its system descriptor (see bin/retro and the README).
+RETRO_AS=devbench-lynx exec "${0:A:h}/retro" here lynx "$@"

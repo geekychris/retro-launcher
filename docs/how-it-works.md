@@ -17,9 +17,11 @@ retro-launcher/
 ├── run.sh / run.bat          run from source (make .venv on first use)
 ├── build-app.sh / .bat       stand-alone app with PyInstaller
 ├── retro_launcher/
-│   ├── __main__.py           command line: --config --windowed --launch --print --hooks
+│   ├── __main__.py           command line: --config --windowed --launch --print --systems --hooks
 │   ├── app.py                the UI: App (menu, input, drawing), Settings, Field
-│   ├── config.py             defaults, Config (load/save, template expansion, plan())
+│   ├── config.py             Config (load/save, template expansion, plan()) over the descriptors
+│   ├── systems.py            system descriptors: discovery, override order, validation
+│   ├── systems/              the built-in descriptors, one TOML file per machine
 │   ├── procs.py              Launch, Watcher, find_processes, descendants, focus_pids, kill_pids
 │   ├── hooks.py              the {helper}: flag / hdf-flag
 │   ├── tomlio.py             TOML reading (tomllib / tomli) and a small writer

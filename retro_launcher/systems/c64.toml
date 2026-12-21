@@ -1,0 +1,44 @@
+# Commodore 64: the VICE x64sc libretro core through c64_dev's c64 command, booting arcade disk 1's menu (the games span 12 disks; DevBench /arcade has them all).
+# A built-in Retro Launcher system descriptor; the project's own retro-launcher.toml, when
+# present, overrides it.
+key = "c64"
+order = 70
+enabled = true
+title = "Commodore 64"
+subtitle = "6510  ·  VICE x64sc core  ·  c64dev"
+accent = "#7c8cff"
+selector_label = "Arcade disk 1 menu ({disk})"
+plain_label = "BASIC prompt"
+emulator_fullscreen = false
+boot_to_selector = "default"
+cwd = "{root}"
+selector_command = "{c64} run --disk {disk}"
+plain_command = "{c64} run"
+prepare_selector = []
+prepare_plain = []
+# text in the command line of the window that is running (the launcher also tracks what it
+# started); macOS shows a venv's python as the framework Python, so match what follows it
+process_match = "-m c64dev.cli run"
+
+[paths]
+root = "{projects}/c64_dev"
+c64 = "{root}/c64"
+core = "{root}/emulator/build/vice_x64sc_libretro.dylib"
+disk = "{root}/build/arcade/c64dev-arcade-1.d64"
+
+[env]
+
+[env_fullscreen]
+
+# Power Engineer mode: the DevBench (web UI, REST, MCP over HTTP); it starts no emulator
+[workbench]
+url = "http://127.0.0.1:3664/"
+start = "{c64} devbench --port 3664"
+# the running devbench, for bin/retro's stop
+match = "-m c64dev.cli devbench"
+links = [
+    "DevBench web UI|open|http://127.0.0.1:3664/",
+    "Arcade (every game, in the browser)|open|http://127.0.0.1:3664/arcade",
+    "MCP endpoint for Claude (HTTP)|copy|http://127.0.0.1:3664/mcp",
+    "MCP server for Claude (stdio)|copy|{root}/.venv/bin/c64dev-mcp",
+]

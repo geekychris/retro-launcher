@@ -1,0 +1,38 @@
+# Classic Amiga: FS-UAE running AmiKit, booting the GadTools game launcher in DH2:Dev.
+# A built-in Retro Launcher system descriptor; see README "Writing a system descriptor".
+key = "amiga68k"
+order = 10
+enabled = true
+title = "Classic Amiga"
+subtitle = "68k  ·  AmigaOS 3.x  ·  FS-UAE"
+accent = "#ff8a3d"
+selector_label = "Game Launcher (DH2:Dev)"
+plain_label = "Workbench desktop"
+emulator_fullscreen = false
+boot_to_selector = "default"
+cwd = ""
+selector_command = "{fsuae} {fsuae_config} ?fullscreen:--fullscreen=1"
+plain_command = "{fsuae} {fsuae_config} ?fullscreen:--fullscreen=1"
+prepare_selector = ["{helper} flag off {dev_dir}/launcher.skip"]
+prepare_plain = ["{helper} flag on {dev_dir}/launcher.skip"]
+process_match = "{fsuae}"
+
+[paths]
+# the first that exists, else the program on PATH; amiga_mcp's patched build comes first
+fsuae = { which = ["fs-uae", "~/.amiga-devbench/fs-uae", "/opt/homebrew/bin/fs-uae", "/usr/local/bin/fs-uae"] }
+fsuae_config = "~/Documents/FS-UAE/Configurations/AmiKit-Debug.fs-uae"
+dev_dir = "/Applications/AmiKit.app/Contents/SharedSupport/prefix/drive_c/AmiKit/Dropbox/Dev"
+amiga_mcp = "{projects}/amiga_mcp"
+
+[env]
+
+[env_fullscreen]
+
+[workbench]
+url = "http://localhost:3001/"
+start = "{amiga_mcp}/scripts/start.sh 68k"
+links = [
+    "DevBench web UI|open|http://localhost:3001/",
+    "MCP endpoint for Claude|copy|http://localhost:3001/mcp",
+    "FS-UAE debugger (patched build)|open|http://localhost:8765/",
+]
